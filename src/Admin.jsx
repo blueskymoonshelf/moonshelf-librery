@@ -1,21 +1,21 @@
 import React, { useState, useEffect } from 'react'
 import {
   Plus,
-  Trash2,
-  Pencil,
+  Trash,
+  PencilSimple,
   ArrowLeft,
   ArrowUp,
   ArrowDown,
-  BookOpen,
-  LibraryBig,
+  BookOpenText,
+  Books,
   Users,
   Eye,
-  Crown,
-  Search,
+  CrownSimple,
+  MagnifyingGlass,
   Files,
-  MessageSquare,
+  ChatCircleText,
   Flag,
-} from 'lucide-react'
+} from '@phosphor-icons/react'
 import { unzipSync } from 'fflate'
 import { api, date, media, link } from './client'
 import { genres, maxImage, maxPages } from './shared'
@@ -308,7 +308,7 @@ function ChapterForm({ chapter, book, number, close, submit, notify }) {
               aria-label="นำออก"
               onClick={() => set(files.filter((_, j) => i !== j))}
             >
-              <Trash2 />
+              <Trash />
             </button>
           </div>
         ))}
@@ -371,18 +371,18 @@ export default function Admin({ refresh, notify }) {
   return (
     <main className="wrap admin">
       <div className="eyebrow">
-        <Crown /> MoonShelf Studio
+        <CrownSimple weight="duotone" /> MoonShelf Studio
       </div>
       <h1>จัดการเว็บไซต์</h1>
       <div className="stats">
         {[
-          [LibraryBig, 'มังงะ', data.books.length],
+          [Books, 'มังงะ', data.books.length],
           [Files, 'ตอน', data.chapters.length],
           [Users, 'สมาชิก', data.userCount],
           [Eye, 'ยอดอ่าน', data.chapters.reduce((n, ch) => n + ch.views, 0)],
         ].map(([Icon, label, value]) => (
           <div key={label}>
-            <Icon />
+            <Icon weight="duotone" />
             <small>{label}</small>
             <strong>{value.toLocaleString('th-TH')}</strong>
           </div>
@@ -400,14 +400,14 @@ export default function Admin({ refresh, notify }) {
                 close()
               }}
             >
-              {React.createElement([BookOpen, Users, MessageSquare, Flag][i])}
+              {React.createElement([BookOpenText, Users, ChatCircleText, Flag][i])}
               {t}
             </button>
           ))}
         </div>
         {!mode && (
           <div className="search">
-            <Search />
+            <MagnifyingGlass />
             <input
               type="search"
               aria-label="ค้นหาในหลังบ้าน"
@@ -434,7 +434,7 @@ export default function Admin({ refresh, notify }) {
                     รายการมังงะ
                   </button>
                   <button onClick={() => edit('book')}>
-                    <Pencil />
+                    <PencilSimple />
                     แก้ไขเรื่อง
                   </button>
                 </div>
@@ -467,14 +467,14 @@ export default function Admin({ refresh, notify }) {
                           edit('chapter')
                         }}
                       >
-                        <Pencil />
+                        <PencilSimple />
                       </button>
                       <button
                         aria-label="ลบตอน"
                         className="icon"
                         onClick={() => remove('chapters', ch.id)}
                       >
-                        <Trash2 />
+                        <Trash />
                       </button>
                     </div>
                   ))}
@@ -490,7 +490,7 @@ export default function Admin({ refresh, notify }) {
                 </div>
                 {!data.books.length && (
                   <div className="empty">
-                    <LibraryBig />
+                    <Books />
                     <h3>เริ่มต้นคลังของคุณ</h3>
                     <p>เพิ่มมังงะ แล้วอัปโหลดตอนแรกเพื่อเปิดให้อ่าน</p>
                   </div>
@@ -506,12 +506,12 @@ export default function Admin({ refresh, notify }) {
                     <div className="line" key={b.id}>
                       <img src={media(b.cover)} width="48" alt="" />
                       <button className="plain" onClick={() => select(b.id)}>
-                        {!!b.featured && <Crown />}
+                        {!!b.featured && <CrownSimple weight="duotone" />}
                         {b.title} · {!b.published ? 'ฉบับร่าง' : b.total + ' ตอนพร้อมอ่าน'}
                       </button>
                       <button onClick={() => select(b.id)}>จัดการ</button>
                       <button className="icon" aria-label="ลบเรื่อง" onClick={() => remove('books', b.id)}>
-                        <Trash2 />
+                        <Trash />
                       </button>
                     </div>
                   ))}
@@ -522,7 +522,7 @@ export default function Admin({ refresh, notify }) {
                       submit(() => api('admin/cleanup', {}))
                   }}
                 >
-                  <Trash2 />
+                  <Trash />
                   ล้างไฟล์ที่ไม่ได้ใช้
                 </button>
               </>

@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react'
 import {
-  ChevronLeft,
-  ChevronRight,
+  CaretLeft,
+  CaretRight,
   ArrowLeft,
-  Settings2,
-  Maximize,
-  Minimize,
+  SlidersHorizontal,
+  CornersOut,
+  CornersIn,
   X,
   Sun,
   Moon,
-} from 'lucide-react'
+} from '@phosphor-icons/react'
 import { api, local, save, media, link, go } from './client'
 
 export default function Reader({ b, chapter, info, initial, record, notify }) {
@@ -150,11 +150,11 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
               }
             }}
           >
-            {full ? <Minimize /> : <Maximize />}
+            {full ? <CornersIn /> : <CornersOut />}
           </button>
         )}
         <button className="icon" aria-label="ตั้งค่าการอ่าน" onClick={() => show(!open)}>
-          <Settings2 />
+          <SlidersHorizontal weight="duotone" />
         </button>
       </div>
       {open && (
@@ -201,11 +201,11 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
           )}
           <div className="row lightPresets">
             <button onClick={() => set({ light: 65 })}>
-              <Moon />
+              <Moon weight="duotone" />
               กลางคืน
             </button>
             <button onClick={() => set({ light: 100 })}>
-              <Sun />
+              <Sun weight="duotone" />
               ปกติ
             </button>
           </div>
@@ -281,7 +281,7 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
               }
             >
               {info.chapters[idx + 1] ? 'ตอนถัดไป' : 'กลับไปหน้าเรื่อง'}
-              <ChevronRight />
+              <CaretRight />
             </a>
           </div>
           <div
@@ -289,7 +289,7 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
             style={{ flexDirection: reverse && !scroll ? 'row-reverse' : 'row' }}
           >
             <button className="icon" aria-label="หน้าก่อน" onClick={() => jump(page - steps)}>
-              {reverse && !scroll ? <ChevronRight /> : <ChevronLeft />}
+              {reverse && !scroll ? <CaretRight /> : <CaretLeft />}
             </button>
             <input
               aria-label="เลือกหน้า"
@@ -304,7 +304,7 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
               {steps === 2 && page + 1 < pages.length ? '–' + (page + 2) : ''} / {pages.length}
             </span>
             <button className="icon" aria-label="หน้าถัดไป" onClick={() => jump(page + steps)}>
-              {reverse && !scroll ? <ChevronLeft /> : <ChevronRight />}
+              {reverse && !scroll ? <CaretLeft /> : <CaretRight />}
             </button>
           </div>
         </>

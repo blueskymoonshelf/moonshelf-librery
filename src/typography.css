@@ -1,0 +1,15 @@
+/* Serve only the scripts used by this Thai and English interface. */
+@font-face {
+  font-family: 'Anuphan';
+  src: url('@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2') format('woff2');
+  font-weight: 100 700;
+  font-display: swap;
+  unicode-range: U+0E00-0E7F;
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2')
+    format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}

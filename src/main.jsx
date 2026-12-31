@@ -1,71 +1,71 @@
 import React, { useState as state, useEffect as effect, useRef, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  BookOpen,
-  LibraryBig,
-  Bookmark,
-  BookmarkCheck,
-  Search,
-  History,
+  BookOpenText,
+  Books,
+  BookmarkSimple,
+  MagnifyingGlass,
+  ClockCounterClockwise,
   Compass,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Home,
+  CaretDown,
+  CaretLeft,
+  CaretRight,
+  House,
   Star,
-  UserRound,
-  Settings2,
-  LogOut,
-  Clock3,
+  UserCircle,
+  SlidersHorizontal,
+  SignOut,
+  Clock,
   ArrowRight,
-  Bell,
-  Flame,
+  BellSimple,
+  FireSimple,
   Flag,
-  Trash2,
+  Trash,
   X,
-  LoaderCircle,
-  Send,
-  MoonStar,
-  Crown,
-  RefreshCcw,
-  LockKeyhole,
-  LayoutGrid,
-  ArrowDownUp,
+  CircleNotch,
+  PaperPlaneTilt,
+  MoonStars,
+  CrownSimple,
+  ArrowsClockwise,
+  LockKey,
+  SquaresFour,
+  ArrowsDownUp,
   Eye,
-} from 'lucide-react'
+} from '@phosphor-icons/react'
 import { api, media, date, local, save, link, go } from './client'
 import { genres, credential } from './shared'
 
-import '@fontsource-variable/noto-sans-thai/wght.css'
-import '@fontsource/cormorant-garamond/latin-600.css'
+import './typography.css'
 import './style.css'
 
 const Admin = lazy(() => import('./Admin'))
 const Reader = lazy(() => import('./Reader'))
 const links = [
-  ['', 'หน้าแรก', Home],
+  ['', 'หน้าแรก', House],
   ['explore', 'สำรวจ', Compass],
-  ['ranks', 'อันดับยอดนิยม', Crown],
-  ['shelf', 'ชั้นหนังสือ', LibraryBig],
-  ['history', 'ประวัติการอ่าน', History],
+  ['ranks', 'อันดับยอดนิยม', CrownSimple],
+  ['shelf', 'ชั้นหนังสือ', Books],
+  ['history', 'ประวัติการอ่าน', ClockCounterClockwise],
 ]
 const Brand = () => (
   <a className="brand" href="#/">
-    <img src="/mark.svg" alt="" />
-    MoonShelf
+    <img src="/mark.svg?v=2" alt="" />
+    <span>
+      Moon<span>Shelf</span>
+    </span>
   </a>
 )
 const Spin = () => (
   <div className="empty" role="status">
-    <LoaderCircle className="spin" />
+    <CircleNotch className="spin" />
     กำลังโหลด…
   </div>
 )
-function Empty({ icon: Icon = BookOpen, title, children }) {
+function Empty({ icon: Icon = BookOpenText, title, children }) {
   return (
     <div className="empty">
       <div className="emptyIcon">
-        <Icon size={35} />
+        <Icon weight="duotone" />
       </div>
       <h3>{title}</h3>
       {children}
@@ -117,7 +117,7 @@ function Login({ mode, set, done }) {
   }
   return (
     <Modal close={() => set('')}>
-      <img src="/mark.svg" width="44" alt="" />
+      <img src="/mark.svg?v=2" width="44" alt="" />
       <h2>{setup ? 'เปิดใช้สิทธิ์ผู้ดูแล' : signup ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ'}</h2>
       <p>{setup ? 'ใช้รหัสครั้งเดียวจากตาราง setup ใน Cloudflare D1' : 'เก็บชั้นหนังสือและจุดที่อ่านค้างไว้ข้ามอุปกรณ์'}</p>
       <form onSubmit={submit}>
@@ -184,7 +184,7 @@ function Header({ path, user, auth, logout, updates, books }) {
         <nav>
           {links.map(([p, label, Icon]) => (
             <a key={p} href={link(p)} aria-current={p === path ? 'page' : undefined}>
-              <Icon />
+              <Icon weight={p === path ? 'fill' : 'regular'} />
               {label}
             </a>
           ))}
@@ -192,18 +192,18 @@ function Header({ path, user, auth, logout, updates, books }) {
         <div className="tools">
           <QuickSearch books={books || []} />
           <a href="#/updates" aria-label="การแจ้งเตือน" className={'icon ' + (updates ? 'unread' : '')}>
-            <Bell />
+            <BellSimple weight="duotone" />
           </a>
           <span className="divider" />
           {!user ? (
             <button className="login" onClick={() => auth('login')}>
-              <UserRound /> เข้าสู่ระบบ
+              <UserCircle weight="duotone" /> เข้าสู่ระบบ
             </button>
           ) : (
             <button className="login" aria-expanded={menu} onClick={() => open(!menu)}>
-              <UserRound />
+              <UserCircle weight="duotone" />
               <span>{user.name}</span>
-              <ChevronDown />
+              <CaretDown />
             </button>
           )}
           {menu && (
@@ -212,7 +212,7 @@ function Header({ path, user, auth, logout, updates, books }) {
               <div className="popover">
                 {user.admin ? (
                   <a href="#/admin">
-                    <Settings2 />
+                    <SlidersHorizontal weight="duotone" />
                     จัดการเว็บ
                   </a>
                 ) : (
@@ -222,12 +222,12 @@ function Header({ path, user, auth, logout, updates, books }) {
                       auth('setup')
                     }}
                   >
-                    <LockKeyhole />
+                    <LockKey />
                     เปิดใช้สิทธิ์ผู้ดูแล
                   </button>
                 )}
                 <button onClick={logout}>
-                  <LogOut />
+                  <SignOut />
                   ออกจากระบบ
                 </button>
               </div>
@@ -254,11 +254,11 @@ function Card({ b, saved, toggle, progress, rank }) {
         </div>
       </a>
       <button
-        className={'bookmark icon ' + (saved ? 'gold' : '')}
+        className={'bookmark icon ' + (saved ? 'highlight' : '')}
         aria-label={saved ? 'นำออกจากชั้น' : 'เก็บเข้าชั้น'}
         onClick={() => toggle(b.id)}
       >
-        {saved ? <BookmarkCheck /> : <Bookmark />}
+        {saved ? <BookmarkSimple weight="fill" /> : <BookmarkSimple />}
       </button>
       {progress && (
         <a className="continue" href={link('read', b.id, progress.chapter, progress.page)}>
@@ -311,7 +311,7 @@ function QuickSearch({ books }) {
   return (
     <>
       <button className="findButton" aria-label="ค้นหามังงะ" onClick={() => setActive(true)}>
-        <Search />
+        <MagnifyingGlass />
         <span>ค้นหามังงะ...</span>
         <kbd>/</kbd>
       </button>
@@ -325,7 +325,7 @@ function QuickSearch({ books }) {
               submit(term)
             }}
           >
-            <Search />
+            <MagnifyingGlass />
             <input
               aria-label="ชื่อมังงะหรือผู้เขียน"
               ref={input}
@@ -365,7 +365,7 @@ function QuickSearch({ books }) {
             <a href={link('book', b.id)} onClick={close} className="line" key={b.id}>
               <img src={media(b.cover)} width="40" alt="" />
               <span>{b.title}</span>
-              <ChevronRight />
+              <CaretRight />
             </a>
           ))}
           {!term && !books.length && (
@@ -408,7 +408,7 @@ function Spotlight({ books, shelf, toggle, history }) {
       <img className="artwork" src={picture} key={picture} alt="" fetchPriority="high" />
       <div className="storyText" aria-live="polite">
         <div className="eyebrow">
-          {b ? <Crown /> : <MoonStar />}
+          {b ? <CrownSimple weight="duotone" /> : <MoonStars weight="duotone" />}
           {b ? (featured.length ? 'เรื่องเด่นคืนนี้' : 'มาใหม่บนชั้น') : 'ยินดีต้อนรับสู่ MoonShelf'}
         </div>
         <h1>
@@ -424,7 +424,7 @@ function Spotlight({ books, shelf, toggle, history }) {
           <div className="meta row">
             {!!b.rating && (
               <span>
-                <Star />
+                <Star weight="fill" />
                 {b.rating}
               </span>
             )}
@@ -443,7 +443,7 @@ function Spotlight({ books, shelf, toggle, history }) {
                     : link('read', b.id, b.firstChapter, 0)
                 }
               >
-                <BookOpen />
+                <BookOpenText weight="duotone" />
                 {progress ? 'อ่านต่อ' : 'เริ่มอ่าน'}
               </a>
               <button
@@ -452,18 +452,18 @@ function Spotlight({ books, shelf, toggle, history }) {
                 className="glass"
                 onClick={() => toggle(b.id)}
               >
-                {saved ? <BookmarkCheck /> : <Bookmark />}
+                {saved ? <BookmarkSimple weight="fill" /> : <BookmarkSimple />}
                 <span>{saved ? 'เก็บแล้ว' : 'เก็บเข้าชั้น'}</span>
               </button>
             </>
           ) : (
             <>
               <a className="primary" href={link('explore')}>
-                <Compass />
+                <Compass weight="duotone" />
                 สำรวจมังงะ
               </a>
               <a className="glass" href={link('shelf')}>
-                <Bookmark />
+                <BookmarkSimple />
                 ชั้นหนังสือ
               </a>
             </>
@@ -484,10 +484,10 @@ function Spotlight({ books, shelf, toggle, history }) {
           </div>
           <div className="switch row">
             <button aria-label="เรื่องก่อนหน้า" onClick={() => change(-1)}>
-              <ChevronLeft />
+              <CaretLeft />
             </button>
             <button aria-label="เรื่องถัดไป" onClick={() => change(1)}>
-              <ChevronRight />
+              <CaretRight />
             </button>
           </div>
         </>
@@ -507,13 +507,13 @@ function Heading({ icon: Icon, title, href, text = 'ดูทั้งหมด'
   return (
     <div className="sectionHeading">
       <h2>
-        <Icon />
+        <Icon weight="duotone" />
         {title}
       </h2>
       {href && (
         <a href={href} className="more">
           {text}
-          <ChevronRight />
+          <CaretRight />
         </a>
       )}
     </div>
@@ -522,7 +522,7 @@ function Heading({ icon: Icon, title, href, text = 'ดูทั้งหมด'
 function GenreTiles() {
   return (
     <section className="genres">
-      <Heading icon={LayoutGrid} title="เลือกตามหมวดหมู่" href="#/explore" text="ทุกหมวดหมู่" />
+      <Heading icon={SquaresFour} title="เลือกตามหมวดหมู่" href="#/explore" text="ทุกหมวดหมู่" />
       <div className="tileGrid">
         {genreTiles.map(([g, i]) => (
           <a key={g} href={link('explore', '', genres.indexOf(g))} className="genreTile">
@@ -532,7 +532,7 @@ function GenreTiles() {
             />
             <strong>
               {g}
-              <ChevronRight />
+              <CaretRight />
             </strong>
           </a>
         ))}
@@ -603,10 +603,10 @@ function Catalog({ page, books, shelf, history, toggle, user, auth, initial, fil
     </div>
   )
   const empty = {
-    shelf: ['ยังไม่มีเรื่องบนชั้น', 'แตะที่คั่นหนังสือบนปกเพื่อเก็บเรื่องที่ชอบ', Bookmark],
-    history: ['ยังไม่มีประวัติการอ่าน', 'เมื่อเริ่มอ่าน เราจะจำหน้าล่าสุดไว้ให้คุณ', History],
-    updates: ['ยังไม่มีการแจ้งเตือน', 'ตอนใหม่ของเรื่องบนชั้นหนังสือจะปรากฏที่นี่', Bell],
-    ranks: ['ยังไม่มีอันดับ', 'อันดับจะเรียงตามยอดเปิดอ่านของแต่ละเรื่อง', Crown],
+    shelf: ['ยังไม่มีเรื่องบนชั้น', 'แตะที่คั่นหนังสือบนปกเพื่อเก็บเรื่องที่ชอบ', BookmarkSimple],
+    history: ['ยังไม่มีประวัติการอ่าน', 'เมื่อเริ่มอ่าน เราจะจำหน้าล่าสุดไว้ให้คุณ', ClockCounterClockwise],
+    updates: ['ยังไม่มีการแจ้งเตือน', 'ตอนใหม่ของเรื่องบนชั้นหนังสือจะปรากฏที่นี่', BellSimple],
+    ranks: ['ยังไม่มีอันดับ', 'อันดับจะเรียงตามยอดเปิดอ่านของแต่ละเรื่อง', CrownSimple],
   }[page]
   const noBooks = (
     <Empty title="ยังไม่มีมังงะในคลัง">
@@ -625,19 +625,19 @@ function Catalog({ page, books, shelf, history, toggle, user, auth, initial, fil
         <Spotlight {...{ books, shelf, toggle, history }} />
         {!!recent.length && (
           <section>
-            <Heading title="อ่านต่อ" icon={History} href="#/history" />
+            <Heading title="อ่านต่อ" icon={ClockCounterClockwise} href="#/history" />
             {grid(recent.slice(0, 6), false, true)}
           </section>
         )}
         {!!books.length && (
           <section>
-            <Heading title="กำลังมาแรง" icon={Flame} href="#/ranks" />
+            <Heading title="กำลังมาแรง" icon={FireSimple} href="#/ranks" />
             {grid(sorted.slice(0, 6), true, true)}
           </section>
         )}
         <GenreTiles />
         <section>
-          <Heading title="อัปเดตล่าสุด" icon={Clock3} href="#/explore" />
+          <Heading title="อัปเดตล่าสุด" icon={Clock} href="#/explore" />
           {books.length ? grid(books.slice(0, 12)) : noBooks}
         </section>
       </main>
@@ -648,7 +648,7 @@ function Catalog({ page, books, shelf, history, toggle, user, auth, initial, fil
         <h1>{titles[page]}</h1>
         {page === 'history' && history.length > 0 ? (
           <button className="plain" onClick={() => toggle(null)}>
-            <Trash2 />
+            <Trash />
             ล้างประวัติ
           </button>
         ) : (
@@ -659,7 +659,7 @@ function Catalog({ page, books, shelf, history, toggle, user, auth, initial, fil
         <div className="filters">
           <div className="filterRow">
             <div className="search">
-              <Search />
+              <MagnifyingGlass />
               <input
                 type="search"
                 aria-label="ค้นหาในรายการ"
@@ -713,12 +713,12 @@ function Catalog({ page, books, shelf, history, toggle, user, auth, initial, fil
           {grid(visible.slice(0, limit), ranks)}
           {visible.length > limit && (
             <button className="center plain" onClick={() => more(limit + 24)}>
-              โหลดเพิ่ม <ChevronDown />
+              โหลดเพิ่ม <CaretDown />
             </button>
           )}
         </>
       ) : filtered ? (
-        <Empty icon={Search} title="ไม่พบมังงะที่ตรงกัน">
+        <Empty icon={MagnifyingGlass} title="ไม่พบมังงะที่ตรงกัน">
           <button className="plain" onClick={reset}>
             ล้างตัวกรอง
           </button>
@@ -769,7 +769,7 @@ function Details({ b, info, progress, user, toggle, saved, auth, reload, refresh
   return (
     <main className="wrap details">
       <a href="#/explore" className="more">
-        <ChevronLeft />
+        <CaretLeft />
         สำรวจมังงะ
       </a>
       <section className="bookInfo" style={{ '--art': 'url(' + media(b.banner || b.cover) + ')' }}>
@@ -780,7 +780,7 @@ function Details({ b, info, progress, user, toggle, saved, auth, reload, refresh
             {b.author || 'ไม่ระบุผู้เขียน'} · {b.complete ? 'จบแล้ว' : 'กำลังเผยแพร่'} · {b.total} ตอน
           </p>
           <div className="row">
-            <Star className="gold" />
+            <Star className="highlight" weight="fill" />
             {b.rating || 'ยังไม่มีคะแนน'} <Eye />
             {b.views.toLocaleString()} ครั้ง
           </div>
@@ -797,11 +797,11 @@ function Details({ b, info, progress, user, toggle, saved, auth, reload, refresh
               className="primary"
               href={link('read', b.id, current?.id || info.chapters[0].id, current ? progress.page : 0)}
             >
-              <BookOpen />
+              <BookOpenText weight="duotone" />
               {current ? 'อ่านต่อ ตอนที่ ' + current.number : 'เริ่มอ่าน'}
             </a>
             <button onClick={() => toggle(b.id)}>
-              {saved ? <BookmarkCheck /> : <Bookmark />}
+              {saved ? <BookmarkSimple weight="fill" /> : <BookmarkSimple />}
               {saved ? 'อยู่ในชั้นแล้ว' : 'เก็บเข้าชั้น'}
             </button>
           </div>
@@ -810,7 +810,7 @@ function Details({ b, info, progress, user, toggle, saved, auth, reload, refresh
       <div className="sectionHeading">
         <h2>รายการตอน · {info.chapters.length}</h2>
         <button className="plain" onClick={() => flip(!reverse)}>
-          <ArrowDownUp />
+          <ArrowsDownUp />
           {reverse ? 'ใหม่ไปเก่า' : 'เก่าไปใหม่'}
         </button>
       </div>
@@ -831,13 +831,13 @@ function Details({ b, info, progress, user, toggle, saved, auth, reload, refresh
           href={link('read', b.id, ch.id, current === ch ? progress.page : 0)}
           className="line"
         >
-          <span className={current === ch ? 'gold' : ''}>
+          <span className={current === ch ? 'highlight' : ''}>
             ตอนที่ {ch.number} {ch.title}
           </span>
           <small>
             {ch.count} หน้า · {date(ch.released)}
           </small>
-          <ChevronRight />
+          <CaretRight />
         </a>
       ))}
       <div className="sectionHeading">
@@ -846,11 +846,11 @@ function Details({ b, info, progress, user, toggle, saved, auth, reload, refresh
           {[1, 2, 3, 4, 5].map((v) => (
             <button
               key={v}
-              className="icon gold"
+              className="icon highlight"
               aria-label={v + ' ดาว'}
               onClick={() => post('rate', { score: v })}
             >
-              <Star fill={info.score >= v ? 'currentColor' : 'none'} />
+              <Star weight={info.score >= v ? 'fill' : 'regular'} />
             </button>
           ))}
         </div>
@@ -889,7 +889,7 @@ function Details({ b, info, progress, user, toggle, saved, auth, reload, refresh
           placeholder="แสดงความคิดเห็น…"
         />
         <button className="primary" aria-label="ส่ง">
-          <Send />
+          <PaperPlaneTilt weight="duotone" />
         </button>
       </form>
       {info.comments.map((c) => (
@@ -912,7 +912,7 @@ function Details({ b, info, progress, user, toggle, saved, auth, reload, refresh
                   }
               }}
             >
-              <Trash2 />
+              <Trash />
             </button>
           )}
         </div>
@@ -1036,7 +1036,7 @@ function App() {
       return (
         <Empty title={error}>
           <button onClick={() => location.reload()}>
-            <RefreshCcw />
+            <ArrowsClockwise />
             ลองอีกครั้ง
           </button>
           <a href="#/">กลับหน้าแรก</a>

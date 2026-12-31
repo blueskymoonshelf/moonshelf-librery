@@ -12,11 +12,11 @@
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
-    "@fontsource-variable/noto-sans-thai": "^6.0.1",
-    "@fontsource/cormorant-garamond": "^6.0.2",
+    "@fontsource-variable/anuphan": "^6.0.2",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.2",
+    "@phosphor-icons/react": "^2.1.10",
     "fflate": "^0.8.4",
     "hono": "^5.0.7",
-    "lucide-react": "^1.98.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
