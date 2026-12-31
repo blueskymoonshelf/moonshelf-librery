@@ -1,5 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { ChevronLeft, ChevronRight, ArrowLeft, Settings2 } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  ArrowLeft,
+  Settings2,
+  Maximize,
+  Minimize,
+  X,
+  Sun,
+  Moon,
+} from 'lucide-react'
 import { api, local, save, media, link, go } from './client'
 
 export default function Reader({ b, chapter, info, initial, record, notify }) {
@@ -9,6 +19,13 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
   const [settings, configure] = useState(() =>
     local('reader', { mode: 'scroll', width: 820, light: 100, reverse: false }),
   )
+  const [full, fullScreen] = useState(false)
+  const touch = useRef(null)
+  useEffect(() => {
+    const sync = () => fullScreen(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
   const [hidden, hide] = useState(false),
     [open, show] = useState(false)
   const { mode, width, light, reverse } = settings
@@ -76,6 +93,7 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
     return () => clearTimeout(timer)
   }, [page, pages])
   function jump(n) {
+    if (n < 0 && page > 0) n = 0
     if (n < 0 || n >= pages.length) {
       const other = info.chapters[idx + (n < 0 ? -1 : 1)]
       if (other) go('read', b.id, other.id, n < 0 ? other.count - 1 : 0)
@@ -96,7 +114,7 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
         hide(false)
       }
       if (['ArrowLeft', 'ArrowRight'].includes(e.key))
-        jump(page + steps * ((e.key === 'ArrowRight') !== reverse ? 1 : -1))
+        jump(page + steps * ((e.key === 'ArrowRight') !== (!scroll && reverse) ? 1 : -1))
     }
     window.addEventListener('keydown', handle)
     return () => window.removeEventListener('keydown', handle)
@@ -119,12 +137,34 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
             </option>
           ))}
         </select>
+        {document.fullscreenEnabled && (
+          <button
+            className="icon"
+            aria-label={full ? 'ออกจากเต็มจอ' : 'เต็มจอ'}
+            onClick={async () => {
+              try {
+                if (full) await document.exitFullscreen()
+                else await document.documentElement.requestFullscreen()
+              } catch {
+                notify('อุปกรณ์นี้ไม่รองรับโหมดเต็มจอ')
+              }
+            }}
+          >
+            {full ? <Minimize /> : <Maximize />}
+          </button>
+        )}
         <button className="icon" aria-label="ตั้งค่าการอ่าน" onClick={() => show(!open)}>
           <Settings2 />
         </button>
       </div>
       {open && (
         <div className="settings">
+          <div className="row spread">
+            <h2>ตั้งค่าการอ่าน</h2>
+            <button aria-label="ปิดการตั้งค่า" className="icon" onClick={() => show(false)}>
+              <X />
+            </button>
+          </div>
           <label>
             รูปแบบการอ่าน
             <select value={mode} onChange={(e) => set({ mode: e.target.value })}>
@@ -159,7 +199,20 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
               อ่านจากขวาไปซ้าย
             </label>
           )}
-          <button onClick={() => show(false)}>เสร็จสิ้น</button>
+          <div className="row lightPresets">
+            <button onClick={() => set({ light: 65 })}>
+              <Moon />
+              กลางคืน
+            </button>
+            <button onClick={() => set({ light: 100 })}>
+              <Sun />
+              ปกติ
+            </button>
+          </div>
+          <small>แตะกลางภาพเพื่อซ่อนหรือแสดงเมนู</small>
+          <button className="primary" onClick={() => show(false)}>
+            เสร็จสิ้น
+          </button>
         </div>
       )}
       {error ? (
@@ -173,6 +226,17 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
         <>
           <div
             className={'paper ' + mode}
+            onTouchStart={(e) => {
+              touch.current = e.touches.length === 1 ? e.touches[0] : null
+            }}
+            onTouchEnd={(e) => {
+              if (scroll || open || !touch.current || window.visualViewport?.scale > 1) return
+              const x = e.changedTouches[0].clientX - touch.current.clientX,
+                y = e.changedTouches[0].clientY - touch.current.clientY
+              if (Math.abs(x) > 60 && Math.abs(x) > 2 * Math.abs(y))
+                jump(page + steps * (x < 0 !== reverse ? 1 : -1))
+              touch.current = null
+            }}
             style={{
               maxWidth: width,
               filter: 'brightness(' + light + '%)',
@@ -236,7 +300,8 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
               onChange={(e) => jump(+e.target.value)}
             />
             <span>
-              {page + 1} / {pages.length}
+              {page + 1}
+              {steps === 2 && page + 1 < pages.length ? '–' + (page + 2) : ''} / {pages.length}
             </span>
             <button className="icon" aria-label="หน้าถัดไป" onClick={() => jump(page + steps)}>
               {reverse && !scroll ? <ChevronLeft /> : <ChevronRight />}

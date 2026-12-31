@@ -1,5 +1,21 @@
 import React, { useState, useEffect } from 'react'
-import { Plus, Trash2, Pencil, ArrowLeft, ArrowUp, ArrowDown } from 'lucide-react'
+import {
+  Plus,
+  Trash2,
+  Pencil,
+  ArrowLeft,
+  ArrowUp,
+  ArrowDown,
+  BookOpen,
+  LibraryBig,
+  Users,
+  Eye,
+  Crown,
+  Search,
+  Files,
+  MessageSquare,
+  Flag,
+} from 'lucide-react'
 import { unzipSync } from 'fflate'
 import { api, date, media, link } from './client'
 import { genres, maxImage, maxPages } from './shared'
@@ -40,9 +56,23 @@ async function extract(files) {
   if (!pages.length || pages.length > maxPages) throw Error('รองรับ 1–200 ภาพต่อครั้ง')
   return pages.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
 }
+function Preview({ file, src, alt }) {
+  const [url, pick] = useState(null)
+  useEffect(() => {
+    if (!file) {
+      pick(null)
+      return
+    }
+    const path = URL.createObjectURL(file)
+    pick(path)
+    return () => URL.revokeObjectURL(path)
+  }, [file])
+  return url || src ? <img alt={alt} src={url || src} /> : null
+}
 function BookForm({ book, submit, close }) {
   const [d, change] = useState(book ? { ...book, genres: book.genres.split(',') } : blank)
-  const [cover, set] = useState(null)
+  const [cover, set] = useState(null),
+    [banner, setBanner] = useState(null)
   return (
     <form
       className="editor"
@@ -53,7 +83,10 @@ function BookForm({ book, submit, close }) {
           const id = cover
             ? (await api('admin/upload?kind=cover', (await prepare(cover)).blob)).id
             : d.cover
-          return api('admin/book', { ...d, cover: id })
+          const wide = banner
+            ? (await api('admin/upload?kind=cover', (await prepare(banner)).blob)).id
+            : d.banner
+          return api('admin/book', { ...d, cover: id, banner: wide })
         })
       }}
     >
@@ -84,7 +117,8 @@ function BookForm({ book, submit, close }) {
         />
       </label>
       <label>
-        รูปปก (JPEG, PNG หรือ WebP){book && <img width="78" src={media(book.cover)} alt="ปกเดิม" />}
+        รูปปก (JPEG, PNG หรือ WebP)
+        <Preview file={cover} src={book && media(book.cover)} alt="ตัวอย่างปก" />
         <input
           type="file"
           required={!book}
@@ -92,6 +126,37 @@ function BookForm({ book, submit, close }) {
           onChange={(e) => set(e.target.files[0])}
         />
       </label>
+      <label>
+        แบนเนอร์หน้าแรก · แนะนำภาพแนวนอน 3:1
+        <Preview file={banner} src={d.banner && media(d.banner)} alt="ตัวอย่างแบนเนอร์" />
+        <input
+          key={d.banner || 'new'}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(e) => setBanner(e.target.files[0])}
+        />
+      </label>
+      {d.banner && (
+        <button
+          type="button"
+          className="plain"
+          onClick={() => {
+            change({ ...d, banner: null })
+            setBanner(null)
+          }}
+        >
+          นำแบนเนอร์ออก
+        </button>
+      )}
+      <label className="row">
+        <input
+          type="checkbox"
+          checked={!!d.featured}
+          onChange={() => change({ ...d, featured: !d.featured })}
+        />
+        ปักเป็นเรื่องเด่นบนหน้าแรก
+      </label>
+      <b>หมวดหมู่</b>
       <div className="chips">
         {genres.map((g) => (
           <button
@@ -260,6 +325,7 @@ function ChapterForm({ chapter, book, number, close, submit, notify }) {
   )
 }
 export default function Admin({ refresh, notify }) {
+  const [q, search] = useState('')
   const [data, set] = useState(),
     [tab, pick] = useState(0),
     [mode, edit] = useState(''),
@@ -273,6 +339,10 @@ export default function Admin({ refresh, notify }) {
   useEffect(() => {
     load().catch((e) => fail(e.message))
   }, [])
+  useEffect(() => {
+    search('')
+    window.scrollTo(0, 0)
+  }, [tab, id, mode])
   if (!data) return <main className="wrap empty">{error || 'กำลังโหลด…'}</main>
   const book = data.books.find((b) => b.id === id),
     chapters = data.chapters.filter((c) => c.book === id)
@@ -300,11 +370,24 @@ export default function Admin({ refresh, notify }) {
   }
   return (
     <main className="wrap admin">
-      <h1>จัดการ MoonShelf</h1>
-      <p>
-        {data.books.length} เรื่อง · {data.chapters.length} ตอน · {data.userCount} สมาชิก · อ่าน{' '}
-        {data.chapters.reduce((n, ch) => n + ch.views, 0)} ครั้ง
-      </p>
+      <div className="eyebrow">
+        <Crown /> MoonShelf Studio
+      </div>
+      <h1>จัดการเว็บไซต์</h1>
+      <div className="stats">
+        {[
+          [LibraryBig, 'มังงะ', data.books.length],
+          [Files, 'ตอน', data.chapters.length],
+          [Users, 'สมาชิก', data.userCount],
+          [Eye, 'ยอดอ่าน', data.chapters.reduce((n, ch) => n + ch.views, 0)],
+        ].map(([Icon, label, value]) => (
+          <div key={label}>
+            <Icon />
+            <small>{label}</small>
+            <strong>{value.toLocaleString('th-TH')}</strong>
+          </div>
+        ))}
+      </div>
       <fieldset disabled={saving}>
         <div className="chips">
           {tabs.map((t, i) => (
@@ -317,10 +400,23 @@ export default function Admin({ refresh, notify }) {
                 close()
               }}
             >
+              {React.createElement([BookOpen, Users, MessageSquare, Flag][i])}
               {t}
             </button>
           ))}
         </div>
+        {!mode && (
+          <div className="search">
+            <Search />
+            <input
+              type="search"
+              aria-label="ค้นหาในหลังบ้าน"
+              placeholder={book ? 'ค้นหาตอน' : 'ค้นหา' + tabs[tab]}
+              value={q}
+              onChange={(e) => search(e.target.value)}
+            />
+          </div>
+        )}
         {tab === 0 && (
           <>
             {mode === 'book' ? (
@@ -352,32 +448,36 @@ export default function Admin({ refresh, notify }) {
                   <Plus />
                   เพิ่มตอน
                 </button>
-                {chapters.map((ch) => (
-                  <div className="line" key={ch.id}>
-                    <span>
-                      ตอนที่ {ch.number} {ch.title} · {ch.count} หน้า ·{' '}
-                      {ch.released > Date.now() ? 'ตั้งเวลา ' : ''}
-                      {new Date(ch.released).toLocaleString('th-TH')}
-                    </span>
-                    <button
-                      aria-label="แก้ไขตอน"
-                      className="icon"
-                      onClick={() => {
-                        choose(ch)
-                        edit('chapter')
-                      }}
-                    >
-                      <Pencil />
-                    </button>
-                    <button
-                      aria-label="ลบตอน"
-                      className="icon"
-                      onClick={() => remove('chapters', ch.id)}
-                    >
-                      <Trash2 />
-                    </button>
-                  </div>
-                ))}
+                {chapters
+                  .filter((ch) =>
+                    (ch.number + ' ' + ch.title).toLowerCase().includes(q.trim().toLowerCase()),
+                  )
+                  .map((ch) => (
+                    <div className="line" key={ch.id}>
+                      <span>
+                        ตอนที่ {ch.number} {ch.title} · {ch.count} หน้า ·{' '}
+                        {ch.released > Date.now() ? 'ตั้งเวลา ' : ''}
+                        {new Date(ch.released).toLocaleString('th-TH')}
+                      </span>
+                      <button
+                        aria-label="แก้ไขตอน"
+                        className="icon"
+                        onClick={() => {
+                          choose(ch)
+                          edit('chapter')
+                        }}
+                      >
+                        <Pencil />
+                      </button>
+                      <button
+                        aria-label="ลบตอน"
+                        className="icon"
+                        onClick={() => remove('chapters', ch.id)}
+                      >
+                        <Trash2 />
+                      </button>
+                    </div>
+                  ))}
               </>
             ) : (
               <>
@@ -388,18 +488,33 @@ export default function Admin({ refresh, notify }) {
                     เพิ่มมังงะ
                   </button>
                 </div>
-                {data.books.map((b) => (
-                  <div className="line" key={b.id}>
-                    <img src={media(b.cover)} width="48" alt="" />
-                    <button className="plain" onClick={() => select(b.id)}>
-                      {b.title} · {!b.published ? 'ฉบับร่าง' : b.total + ' ตอนพร้อมอ่าน'}
-                    </button>
-                    <button onClick={() => select(b.id)}>จัดการ</button>
-                    <button className="icon" aria-label="ลบเรื่อง" onClick={() => remove('books', b.id)}>
-                      <Trash2 />
-                    </button>
+                {!data.books.length && (
+                  <div className="empty">
+                    <LibraryBig />
+                    <h3>เริ่มต้นคลังของคุณ</h3>
+                    <p>เพิ่มมังงะ แล้วอัปโหลดตอนแรกเพื่อเปิดให้อ่าน</p>
                   </div>
-                ))}
+                )}
+                {data.books
+                  .filter((b) =>
+                    [b.author, b.title, b.genres]
+                      .join(' ')
+                      .toLowerCase()
+                      .includes(q.trim().toLowerCase()),
+                  )
+                  .map((b) => (
+                    <div className="line" key={b.id}>
+                      <img src={media(b.cover)} width="48" alt="" />
+                      <button className="plain" onClick={() => select(b.id)}>
+                        {!!b.featured && <Crown />}
+                        {b.title} · {!b.published ? 'ฉบับร่าง' : b.total + ' ตอนพร้อมอ่าน'}
+                      </button>
+                      <button onClick={() => select(b.id)}>จัดการ</button>
+                      <button className="icon" aria-label="ลบเรื่อง" onClick={() => remove('books', b.id)}>
+                        <Trash2 />
+                      </button>
+                    </div>
+                  ))}
                 <button
                   className="plain"
                   onClick={() => {
@@ -415,36 +530,42 @@ export default function Admin({ refresh, notify }) {
           </>
         )}
         {tab === 1 &&
-          data.users.map((u) => (
-            <div className="line" key={u.id}>
-              <b>{u.name}</b>
-              <small>{date(u.joined)}</small>
-              {u.admin ? (
-                'ผู้ดูแล'
-              ) : (
-                <button
-                  onClick={() =>
-                    submit(() => api('admin/users/' + u.id, { blocked: !u.blocked }, 'PUT'))
-                  }
-                >
-                  {u.blocked ? 'ปลดระงับ' : 'ระงับบัญชี'}
-                </button>
-              )}
-            </div>
-          ))}
+          data.users
+            .filter((u) => u.name.includes(q.toLowerCase().trim()))
+            .map((u) => (
+              <div className="line" key={u.id}>
+                <b>{u.name}</b>
+                <small>{date(u.joined)}</small>
+                {u.admin ? (
+                  'ผู้ดูแล'
+                ) : (
+                  <button
+                    onClick={() =>
+                      submit(() => api('admin/users/' + u.id, { blocked: !u.blocked }, 'PUT'))
+                    }
+                  >
+                    {u.blocked ? 'ปลดระงับ' : 'ระงับบัญชี'}
+                  </button>
+                )}
+              </div>
+            ))}
         {tab > 1 &&
           (data[tab === 2 ? 'comments' : 'reports'].length ? (
-            data[tab === 2 ? 'comments' : 'reports'].map((item) => (
-              <div key={item.id} className="line">
-                <div>
-                  <b>{item.name}</b> · {data.books.find((b) => b.id === item.book)?.title}
-                  <p>{item.body}</p>
+            data[tab === 2 ? 'comments' : 'reports']
+              .filter((item) =>
+                (item.name + ' ' + item.body).toLowerCase().includes(q.toLowerCase().trim()),
+              )
+              .map((item) => (
+                <div key={item.id} className="line">
+                  <div>
+                    <b>{item.name}</b> · {data.books.find((b) => b.id === item.book)?.title}
+                    <p>{item.body}</p>
+                  </div>
+                  <button onClick={() => remove(tab === 2 ? 'comments' : 'reports', item.id)}>
+                    {tab === 2 ? 'ลบ' : 'ปิดรายงาน'}
+                  </button>
                 </div>
-                <button onClick={() => remove(tab === 2 ? 'comments' : 'reports', item.id)}>
-                  {tab === 2 ? 'ลบ' : 'ปิดรายงาน'}
-                </button>
-              </div>
-            ))
+              ))
           ) : (
             <p>ยังไม่มีรายการ</p>
           ))}

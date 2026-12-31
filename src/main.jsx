@@ -25,7 +25,8 @@ import {
   X,
   LoaderCircle,
   Send,
-  BookMarked,
+  MoonStar,
+  Crown,
   RefreshCcw,
   LockKeyhole,
   LayoutGrid,
@@ -34,7 +35,7 @@ import {
 } from 'lucide-react'
 import { api, media, date, local, save, link, go } from './client'
 import { genres, credential } from './shared'
-import Night from './Night'
+
 import '@fontsource-variable/noto-sans-thai/wght.css'
 import '@fontsource/cormorant-garamond/latin-600.css'
 import './style.css'
@@ -44,6 +45,7 @@ const Reader = lazy(() => import('./Reader'))
 const links = [
   ['', 'หน้าแรก', Home],
   ['explore', 'สำรวจ', Compass],
+  ['ranks', 'อันดับยอดนิยม', Crown],
   ['shelf', 'ชั้นหนังสือ', LibraryBig],
   ['history', 'ประวัติการอ่าน', History],
 ]
@@ -163,7 +165,7 @@ function Login({ mode, set, done }) {
     </Modal>
   )
 }
-function Header({ path, user, auth, logout, updates }) {
+function Header({ path, user, auth, logout, updates, books }) {
   const [menu, open] = state(false)
   effect(() => {
     open(false)
@@ -188,6 +190,7 @@ function Header({ path, user, auth, logout, updates }) {
           ))}
         </nav>
         <div className="tools">
+          <QuickSearch books={books || []} />
           <a href="#/updates" aria-label="การแจ้งเตือน" className={'icon ' + (updates ? 'unread' : '')}>
             <Bell />
           </a>
@@ -197,7 +200,7 @@ function Header({ path, user, auth, logout, updates }) {
               <UserRound /> เข้าสู่ระบบ
             </button>
           ) : (
-            <button className="login" onClick={() => open(!menu)}>
+            <button className="login" aria-expanded={menu} onClick={() => open(!menu)}>
               <UserRound />
               <span>{user.name}</span>
               <ChevronDown />
@@ -235,14 +238,15 @@ function Header({ path, user, auth, logout, updates }) {
     </header>
   )
 }
-function Card({ b, saved, toggle, progress }) {
+function Card({ b, saved, toggle, progress, rank }) {
   return (
-    <article className="card">
+    <article className={rank ? 'card ranked' : 'card'}>
       <a href={link('book', b.id)}>
         <div className="cover">
           <img src={media(b.cover)} alt="" loading="lazy" />
           {!!b.complete && <small>จบแล้ว</small>}
         </div>
+        {!!rank && <span className="rankNo">{rank}</span>}
         <h3>{b.title}</h3>
         <div className="muted row spread">
           <span>ตอนที่ {b.latest}</span>
@@ -265,198 +269,487 @@ function Card({ b, saved, toggle, progress }) {
     </article>
   )
 }
-function Catalog({ page, books, shelf, history, toggle, user, auth }) {
-  const home = !page,
-    explore = page === 'explore'
-  const [genre, pick] = state('ทั้งหมด'),
-    [query, search] = state(''),
-    [sort, order] = state('latest')
-  const ref = useRef()
-  const matching = books.filter(
-    (b) =>
-      (genre === 'ทั้งหมด' || b.genres.split(',').includes(genre)) &&
-      [b.title, b.author, b.genres].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
-  )
-  const byId = (id) => books.find((b) => b.id === id)
-  const visible =
-    page === 'shelf'
-      ? shelf.map(byId).filter(Boolean)
-      : page === 'history'
-        ? history.map((h) => byId(h.book)).filter(Boolean)
-        : page === 'updates'
-          ? matching.filter((b) => shelf.includes(b.id))
-          : sort === 'popular'
-            ? matching.sort((a, b) => b.views - a.views)
-            : sort === 'done'
-              ? matching.filter((b) => b.complete)
-              : matching
-  const title = {
-    explore: 'สำรวจมังงะ',
-    shelf: 'ชั้นหนังสือ',
-    history: 'ประวัติการอ่าน',
-    updates: 'อัปเดตจากชั้นหนังสือ',
-  }[page]
-  const emptyText = {
-    shelf: ['ยังไม่มีเรื่องบนชั้น', 'กดที่คั่นหนังสือบนปกเพื่อเก็บเรื่องที่ชอบ'],
-    history: ['ยังไม่มีประวัติการอ่าน', 'เมื่อเริ่มอ่าน เราจะจำหน้าล่าสุดไว้ให้คุณ'],
-    updates: ['ยังไม่มีการแจ้งเตือน', 'เมื่อเรื่องที่เก็บไว้มีตอนใหม่ จะปรากฏที่นี่'],
-  }[page]
-  const searchBox = (
-    <form
-      role="search"
-      className="search"
-      onSubmit={(e) => {
+function QuickSearch({ books }) {
+  const [active, setActive] = state(false),
+    [term, change] = state(''),
+    [recent, setRecent] = state(() => local('searches', []))
+  const input = useRef()
+  effect(() => {
+    function key(e) {
+      if (
+        e.key === '/' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) &&
+        !document.querySelector('dialog[open]')
+      ) {
         e.preventDefault()
-        ref.current.scrollIntoView({ behavior: 'smooth' })
-      }}
-    >
-      <Search />
-      <input
-        aria-label="ค้นหามังงะ"
-        type="search"
-        placeholder="ค้นหาชื่อมังงะ นักเขียน หรือหมวดหมู่"
-        value={query}
-        onChange={(e) => search(e.target.value)}
-      />
-      <button className="primary">ค้นหา</button>
-    </form>
-  )
+        setActive(true)
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
+  effect(() => {
+    if (active) input.current?.focus()
+  }, [active])
+  function close() {
+    change('')
+    setActive(false)
+  }
+  function submit(value) {
+    const q = value.trim()
+    if (q) {
+      const entries = [q, ...recent.filter((x) => x !== q)].slice(0, 6)
+      setRecent(entries)
+      save('searches', entries)
+    }
+    close()
+    go('explore', encodeURIComponent(q))
+  }
+  const found = books.filter((b) => matches(b, term)).slice(0, 5)
   return (
     <>
-      {home && (
-        <section className="hero">
-          <Night />
-          <div className="wrap intro">
-            <div className="kicker">
-              <i /> MOONSHELF <span>✦</span> NIGHT LIBRARY
-            </div>
-            <h1>
-              อ่านมังงะ<span>ใต้แสงจันทร์</span>
-            </h1>
-            <p>พักจากวันที่วุ่นวาย แล้วเปิดหน้าถัดไปของเรื่องโปรด</p>
-            {searchBox}
-          </div>
-        </section>
-      )}
-      <main className="wrap catalog" ref={ref}>
-        {!home && (
-          <div className="sectionHeading">
-            <h1>{title}</h1>
-            {page === 'history' && history.length > 0 && (
-              <button className="plain" onClick={() => toggle(null)}>
-                <Trash2 />
-                ล้างประวัติ
-              </button>
-            )}
-          </div>
-        )}
-        {explore && searchBox}
-        {(home || explore) && (
-          <>
-            <div className="genreBar">
+      <button className="findButton" aria-label="ค้นหามังงะ" onClick={() => setActive(true)}>
+        <Search />
+        <span>ค้นหามังงะ...</span>
+        <kbd>/</kbd>
+      </button>
+      {active && (
+        <Modal close={close}>
+          <h2>ค้นหามังงะ</h2>
+          <form
+            className="search"
+            onSubmit={(e) => {
+              e.preventDefault()
+              submit(term)
+            }}
+          >
+            <Search />
+            <input
+              aria-label="ชื่อมังงะหรือผู้เขียน"
+              ref={input}
+              type="search"
+              maxLength={100}
+              value={term}
+              placeholder="ชื่อมังงะ นักเขียน หรือหมวดหมู่"
+              onChange={(e) => change(e.target.value)}
+            />
+            <button className="primary">ค้นหา</button>
+          </form>
+          {!term && !!recent.length && (
+            <>
+              <div className="sectionHeading">
+                <b>ค้นหาล่าสุด</b>
+                <button
+                  className="plain"
+                  onClick={() => {
+                    setRecent([])
+                    save('searches', [])
+                  }}
+                >
+                  ล้าง
+                </button>
+              </div>
               <div className="chips">
-                {['ทั้งหมด', ...genres].slice(0, home ? 8 : undefined).map((g, i) => (
-                  <button key={g} className={genre === g ? 'active' : ''} onClick={() => pick(g)}>
-                    {!i && <LayoutGrid />}
-                    {g}
+                {recent.map((r) => (
+                  <button key={r} onClick={() => submit(r)}>
+                    {r}
                   </button>
                 ))}
               </div>
-              {home && (
-                <a className="more" href="#/explore">
-                  ทุกหมวด
-                  <ChevronRight />
-                </a>
-              )}
-            </div>
-            <div className="sectionHeading">
-              <div className="tabs">
-                {[
-                  ['latest', 'อัปเดตล่าสุด', Clock3],
-                  ['popular', 'ยอดนิยม', Flame],
-                  ['done', 'จบแล้ว', BookMarked],
-                ].map(([key, text, Icon]) => (
-                  <button key={key} className={sort === key ? 'active' : ''} onClick={() => order(key)}>
-                    <Icon />
-                    {text}
-                  </button>
-                ))}
-              </div>
-              {home && !query && (
-                <a className="more all" href="#/explore">
-                  ดูทั้งหมด
-                  <ArrowRight />
-                </a>
-              )}
-            </div>
-          </>
+            </>
+          )}
+          {term && found.length === 0 && <p>ไม่พบเรื่องที่ตรงกับคำค้น</p>}
+          {found.map((b) => (
+            <a href={link('book', b.id)} onClick={close} className="line" key={b.id}>
+              <img src={media(b.cover)} width="40" alt="" />
+              <span>{b.title}</span>
+              <ChevronRight />
+            </a>
+          ))}
+          {!term && !books.length && (
+            <a className="plain" href="#/explore" onClick={close}>
+              เรียกดูทุกหมวดหมู่
+              <ArrowRight />
+            </a>
+          )}
+        </Modal>
+      )}
+    </>
+  )
+}
+function matches(b, q) {
+  return [b.title, b.author, b.genres].join(' ').toLowerCase().includes(q.trim().toLowerCase())
+}
+function Spotlight({ books, shelf, toggle, history }) {
+  const featured = books.filter((b) => b.featured)
+  const slides = (featured.length ? featured : books).slice(0, 5)
+  const [index, choose] = state(0),
+    swipe = useRef()
+  const active = index < slides.length ? index : 0,
+    b = slides[active]
+  const progress = b && history.find((h) => h.book === b.id)
+  const change = (step) => choose((active + step + slides.length) % slides.length)
+  const saved = b && shelf.includes(b.id)
+  const picture = b ? media(b.banner || b.cover) : '/art/night.webp'
+  return (
+    <section
+      className={'spot ' + (b ? 'featured ' : 'welcome ') + (b && !b.banner ? 'use-cover' : '')}
+      aria-label="แนะนำคืนนี้"
+      onTouchStart={(e) => {
+        swipe.current = e.touches[0].clientX
+      }}
+      onTouchEnd={(e) => {
+        const d = e.changedTouches[0].clientX - swipe.current
+        if (Math.abs(d) > 65 && slides.length > 1) change(d < 0 ? 1 : -1)
+      }}
+    >
+      <img className="artwork" src={picture} key={picture} alt="" fetchPriority="high" />
+      <div className="storyText" aria-live="polite">
+        <div className="eyebrow">
+          {b ? <Crown /> : <MoonStar />}
+          {b ? (featured.length ? 'เรื่องเด่นคืนนี้' : 'มาใหม่บนชั้น') : 'ยินดีต้อนรับสู่ MoonShelf'}
+        </div>
+        <h1>
+          {b ? (
+            <a href={link('book', b.id)}>{b.title}</a>
+          ) : (
+            <>
+              อ่านมังงะ<span>ใต้แสงจันทร์</span>
+            </>
+          )}
+        </h1>
+        {b && (
+          <div className="meta row">
+            {!!b.rating && (
+              <span>
+                <Star />
+                {b.rating}
+              </span>
+            )}
+            {b.genres.split(',').slice(0, 3).join('  ·  ')} <small>{b.total} ตอน</small>
+          </div>
         )}
-        {visible.length ? (
-          <div className="grid">
-            {visible.slice(0, home && !query ? 18 : undefined).map((b) => (
-              <Card
-                key={b.id}
-                b={b}
-                toggle={toggle}
-                saved={shelf.includes(b.id)}
-                progress={history.find((h) => h.book === b.id)}
+        {(!b || b.summary) && <p>{b ? b.summary : 'พักจากวันที่วุ่นวาย แล้วเปิดหน้าถัดไปของเรื่องโปรด'}</p>}
+        <div className="row">
+          {b ? (
+            <>
+              <a
+                className="primary"
+                href={
+                  progress
+                    ? link('read', b.id, progress.chapter, progress.page)
+                    : link('read', b.id, b.firstChapter, 0)
+                }
+              >
+                <BookOpen />
+                {progress ? 'อ่านต่อ' : 'เริ่มอ่าน'}
+              </a>
+              <button
+                aria-label={saved ? 'นำออกจากชั้น' : 'เก็บเข้าชั้น'}
+                aria-pressed={saved}
+                className="glass"
+                onClick={() => toggle(b.id)}
+              >
+                {saved ? <BookmarkCheck /> : <Bookmark />}
+                <span>{saved ? 'เก็บแล้ว' : 'เก็บเข้าชั้น'}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <a className="primary" href={link('explore')}>
+                <Compass />
+                สำรวจมังงะ
+              </a>
+              <a className="glass" href={link('shelf')}>
+                <Bookmark />
+                ชั้นหนังสือ
+              </a>
+            </>
+          )}
+        </div>
+      </div>
+      {slides.length > 1 && (
+        <>
+          <div className="dots">
+            {slides.map((item, i) => (
+              <button
+                key={item.id}
+                aria-label={'เลือก ' + item.title}
+                aria-current={i === active}
+                onClick={() => choose(i)}
               />
             ))}
           </div>
-        ) : emptyText ? (
-          <Empty
-            icon={page === 'history' ? History : page === 'updates' ? Bell : LibraryBig}
-            title={emptyText[0]}
-          >
-            <p>{emptyText[1]}</p>
-            <a href="#/explore" className="more">
-              สำรวจมังงะ
-              <ArrowRight />
-            </a>
-          </Empty>
-        ) : query || genre !== 'ทั้งหมด' || sort !== 'latest' ? (
-          <Empty icon={Search} title="ไม่พบมังงะที่ตรงกัน">
-            <button
-              className="plain"
-              onClick={() => {
-                pick('ทั้งหมด')
-                search('')
-                order('latest')
-              }}
-            >
-              ล้างตัวกรอง
+          <div className="switch row">
+            <button aria-label="เรื่องก่อนหน้า" onClick={() => change(-1)}>
+              <ChevronLeft />
             </button>
-          </Empty>
-        ) : (
-          <Empty title="ยังไม่มีมังงะในคลัง">
-            <p>เรื่องแรกจะปรากฏที่นี่เมื่อมีการเผยแพร่</p>
-            {!!user?.admin && (
-              <a className="more" href="#/admin">
-                จัดการมังงะ
-                <ArrowRight />
-              </a>
-            )}
-          </Empty>
+            <button aria-label="เรื่องถัดไป" onClick={() => change(1)}>
+              <ChevronRight />
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+const genreTiles = [
+  ['แอ็กชัน', 0],
+  ['โรแมนซ์', 1],
+  ['แฟนตาซี', 3],
+  ['ผจญภัย', 2],
+  ['ชีวิตประจำวัน', 4],
+  ['ลึกลับ', 5],
+]
+function Heading({ icon: Icon, title, href, text = 'ดูทั้งหมด' }) {
+  return (
+    <div className="sectionHeading">
+      <h2>
+        <Icon />
+        {title}
+      </h2>
+      {href && (
+        <a href={href} className="more">
+          {text}
+          <ChevronRight />
+        </a>
+      )}
+    </div>
+  )
+}
+function GenreTiles() {
+  return (
+    <section className="genres">
+      <Heading icon={LayoutGrid} title="เลือกตามหมวดหมู่" href="#/explore" text="ทุกหมวดหมู่" />
+      <div className="tileGrid">
+        {genreTiles.map(([g, i]) => (
+          <a key={g} href={link('explore', '', genres.indexOf(g))} className="genreTile">
+            <div
+              aria-hidden="true"
+              style={{ backgroundPosition: (i % 3) * 50 + '% ' + (i >= 3 ? 100 : 0) + '%' }}
+            />
+            <strong>
+              {g}
+              <ChevronRight />
+            </strong>
+          </a>
+        ))}
+      </div>
+    </section>
+  )
+}
+const titles = {
+  explore: 'สำรวจมังงะ',
+  ranks: 'อันดับยอดนิยม',
+  shelf: 'ชั้นหนังสือ',
+  history: 'ประวัติการอ่าน',
+  updates: 'การแจ้งเตือน',
+}
+function Catalog({ page, books, shelf, history, toggle, user, auth, initial, filter }) {
+  const home = !titles[page],
+    explore = page === 'explore',
+    ranks = page === 'ranks'
+  const [genre, pick] = state(genres[filter] || 'ทั้งหมด'),
+    [query, search] = state(initial),
+    [sort, order] = state(ranks ? 'popular' : 'latest')
+  const [limit, more] = state(24),
+    [status, select] = state('all')
+  const byId = new Map(books.map((b) => [b.id, b])),
+    progress = new Map(history.map((h) => [h.book, h]))
+  const recent = history.map((h) => byId.get(h.book)).filter(Boolean)
+  const collection = shelf.map((id) => byId.get(id)).filter(Boolean)
+  const sorted = books.slice().sort((a, b) => b.views - a.views || b.updated - a.updated)
+  const pool =
+    page === 'shelf'
+      ? collection
+      : page === 'history'
+        ? recent
+        : page === 'updates'
+          ? collection.sort((a, b) => b.updated - a.updated)
+          : sort === 'popular'
+            ? sorted
+            : books
+  const visible = pool.filter(
+    (b) =>
+      matches(b, query) &&
+      (genre === 'ทั้งหมด' || b.genres.split(',').includes(genre)) &&
+      (status === 'all' || !!b.complete === (status === 'done')),
+  )
+  const filtered = !!query || genre !== 'ทั้งหมด' || status !== 'all'
+  const clear = () => {
+    pick('ทั้งหมด')
+    search('')
+    select('all')
+    more(24)
+  }
+  const reset = () => {
+    clear()
+    if (explore) go('explore')
+  }
+  const grid = (arr, ranked = false, rail = false) => (
+    <div className={'grid' + (rail ? ' rail' : '')}>
+      {arr.map((b, i) => (
+        <Card
+          key={b.id}
+          b={b}
+          toggle={toggle}
+          saved={shelf.includes(b.id)}
+          progress={progress.get(b.id)}
+          rank={ranked ? i + 1 : 0}
+        />
+      ))}
+    </div>
+  )
+  const empty = {
+    shelf: ['ยังไม่มีเรื่องบนชั้น', 'แตะที่คั่นหนังสือบนปกเพื่อเก็บเรื่องที่ชอบ', Bookmark],
+    history: ['ยังไม่มีประวัติการอ่าน', 'เมื่อเริ่มอ่าน เราจะจำหน้าล่าสุดไว้ให้คุณ', History],
+    updates: ['ยังไม่มีการแจ้งเตือน', 'ตอนใหม่ของเรื่องบนชั้นหนังสือจะปรากฏที่นี่', Bell],
+    ranks: ['ยังไม่มีอันดับ', 'อันดับจะเรียงตามยอดเปิดอ่านของแต่ละเรื่อง', Crown],
+  }[page]
+  const noBooks = (
+    <Empty title="ยังไม่มีมังงะในคลัง">
+      <p>เรื่องแรกจะปรากฏที่นี่เมื่อมีการเผยแพร่</p>
+      {!!user?.admin && (
+        <a href="#/admin" className="more">
+          จัดการมังงะ
+          <ArrowRight />
+        </a>
+      )}
+    </Empty>
+  )
+  if (home)
+    return (
+      <main className="wrap front">
+        <Spotlight {...{ books, shelf, toggle, history }} />
+        {!!recent.length && (
+          <section>
+            <Heading title="อ่านต่อ" icon={History} href="#/history" />
+            {grid(recent.slice(0, 6), false, true)}
+          </section>
         )}
-        {home && !query && visible.length > 18 && (
-          <a className="more center" href="#/explore">
-            ดูทั้งหมด
+        {!!books.length && (
+          <section>
+            <Heading title="กำลังมาแรง" icon={Flame} href="#/ranks" />
+            {grid(sorted.slice(0, 6), true, true)}
+          </section>
+        )}
+        <GenreTiles />
+        <section>
+          <Heading title="อัปเดตล่าสุด" icon={Clock3} href="#/explore" />
+          {books.length ? grid(books.slice(0, 12)) : noBooks}
+        </section>
+      </main>
+    )
+  return (
+    <main className="wrap catalog library">
+      <div className="sectionHeading">
+        <h1>{titles[page]}</h1>
+        {page === 'history' && history.length > 0 ? (
+          <button className="plain" onClick={() => toggle(null)}>
+            <Trash2 />
+            ล้างประวัติ
+          </button>
+        ) : (
+          <small>{visible.length} เรื่อง</small>
+        )}
+      </div>
+      {(explore || ranks || pool.length > 0) && (
+        <div className="filters">
+          <div className="filterRow">
+            <div className="search">
+              <Search />
+              <input
+                type="search"
+                aria-label="ค้นหาในรายการ"
+                placeholder="ชื่อมังงะ นักเขียน หรือหมวดหมู่"
+                value={query}
+                onChange={(e) => {
+                  search(e.target.value)
+                  more(24)
+                }}
+              />
+            </div>
+            <select value={status} onChange={(e) => select(e.target.value)} aria-label="สถานะ">
+              <option value="all">ทุกสถานะ</option>
+              <option value="ongoing">ยังไม่จบ</option>
+              <option value="done">จบแล้ว</option>
+            </select>
+            {explore && (
+              <select aria-label="เรียงตาม" value={sort} onChange={(e) => order(e.target.value)}>
+                <option value="latest">อัปเดตล่าสุด</option>
+                <option value="popular">ยอดนิยม</option>
+              </select>
+            )}
+            {filtered && (
+              <button className="plain" onClick={reset}>
+                <X />
+                ล้างตัวกรอง
+              </button>
+            )}
+          </div>
+          {(explore || ranks) && (
+            <div className="chips">
+              {['ทั้งหมด', ...genres].map((g) => (
+                <button
+                  key={g}
+                  aria-pressed={genre === g}
+                  className={genre === g ? 'active' : ''}
+                  onClick={() => {
+                    pick(g)
+                    more(24)
+                  }}
+                >
+                  {g}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {visible.length ? (
+        <>
+          {grid(visible.slice(0, limit), ranks)}
+          {visible.length > limit && (
+            <button className="center plain" onClick={() => more(limit + 24)}>
+              โหลดเพิ่ม <ChevronDown />
+            </button>
+          )}
+        </>
+      ) : filtered ? (
+        <Empty icon={Search} title="ไม่พบมังงะที่ตรงกัน">
+          <button className="plain" onClick={reset}>
+            ล้างตัวกรอง
+          </button>
+        </Empty>
+      ) : empty ? (
+        <Empty icon={empty[2]} title={empty[0]}>
+          <p>{empty[1]}</p>
+          <a href="#/explore" className="more">
+            สำรวจมังงะ
             <ArrowRight />
           </a>
-        )}
-        {!user && emptyText && (
-          <button className="plain center" onClick={() => auth('login')}>
-            เข้าสู่ระบบเพื่อซิงค์ข้อมูลข้ามอุปกรณ์
-          </button>
-        )}
-      </main>
-    </>
+        </Empty>
+      ) : (
+        noBooks
+      )}
+      {!user && ['history', 'shelf', 'updates'].includes(page) && (
+        <button className="plain center" onClick={() => auth('login')}>
+          เข้าสู่ระบบเพื่อซิงค์ข้ามอุปกรณ์
+        </button>
+      )}
+    </main>
   )
 }
 function Details({ b, info, progress, user, toggle, saved, auth, reload, refresh, notify }) {
   const [reverse, flip] = state(false),
     [text, write] = state(''),
     [report, flag] = state(false)
+  const [findChapter, filterChapter] = state('')
+  const matching = info.chapters.filter((ch) =>
+    (ch.number + ' ' + ch.title).toLowerCase().includes(findChapter.trim().toLowerCase()),
+  )
   const current = info.chapters.find((ch) => ch.id === progress?.chapter)
   async function post(action, data) {
     if (!user) return auth('login')
@@ -479,7 +772,7 @@ function Details({ b, info, progress, user, toggle, saved, auth, reload, refresh
         <ChevronLeft />
         สำรวจมังงะ
       </a>
-      <section className="bookInfo">
+      <section className="bookInfo" style={{ '--art': 'url(' + media(b.banner || b.cover) + ')' }}>
         <img src={media(b.cover)} alt={b.title} />
         <div>
           <h1>{b.title}</h1>
@@ -493,7 +786,9 @@ function Details({ b, info, progress, user, toggle, saved, auth, reload, refresh
           </div>
           <div className="chips">
             {b.genres.split(',').map((g) => (
-              <span key={g}>{g}</span>
+              <a key={g} href={link('explore', '', genres.indexOf(g))}>
+                {g}
+              </a>
             ))}
           </div>
           <p className="summary">{b.summary}</p>
@@ -513,13 +808,24 @@ function Details({ b, info, progress, user, toggle, saved, auth, reload, refresh
         </div>
       </section>
       <div className="sectionHeading">
-        <h2>รายการตอน</h2>
+        <h2>รายการตอน · {info.chapters.length}</h2>
         <button className="plain" onClick={() => flip(!reverse)}>
           <ArrowDownUp />
           {reverse ? 'ใหม่ไปเก่า' : 'เก่าไปใหม่'}
         </button>
       </div>
-      {(reverse ? [...info.chapters].reverse() : info.chapters).map((ch) => (
+      {info.chapters.length > 6 && (
+        <input
+          className="findChapter"
+          aria-label="ค้นหาตอน"
+          placeholder="ค้นหาเลขตอนหรือชื่อตอน"
+          type="search"
+          value={findChapter}
+          onChange={(e) => filterChapter(e.target.value)}
+        />
+      )}
+      {!matching.length && <p>ไม่พบตอนที่ค้นหา</p>}
+      {(reverse ? [...matching].reverse() : matching).map((ch) => (
         <a
           key={ch.id}
           href={link('read', b.id, ch.id, current === ch ? progress.page : 0)}
@@ -764,16 +1070,34 @@ function App() {
         />
       )
     }
-    return <Catalog key={page} {...{ page, books, shelf, history, toggle, user, auth }} />
+    let initial = ''
+    if (page === 'explore' && id) {
+      try {
+        initial = decodeURIComponent(id)
+      } catch {
+        initial = ''
+      }
+    }
+    return (
+      <Catalog
+        key={hash}
+        initial={initial}
+        filter={page === 'explore' ? chapter : undefined}
+        {...{ page, books, shelf, history, toggle, user, auth }}
+      />
+    )
   }
   return (
     <>
-      {!reading && <Header path={page} {...{ auth, user, logout, updates }} />}
+      {!reading && <Header path={page} books={books} {...{ auth, user, logout, updates }} />}
       <Suspense fallback={<Spin />}>{content()}</Suspense>
       {!reading && (
         <footer className="wrap row spread">
           <Brand />
-          <a href="#/admin">ผู้ดูแลระบบ</a>
+          <div className="row">
+            <a href="#/history">ประวัติการอ่าน</a>
+            <a href="#/admin">ผู้ดูแลระบบ</a>
+          </div>
         </footer>
       )}
       {mode && (

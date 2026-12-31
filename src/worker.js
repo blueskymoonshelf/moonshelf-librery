@@ -162,9 +162,10 @@ app.get('/api/me', async (c) => {
   ])
   return c.json({ user, shelf: s.results.map((x) => x.book), history: h.results })
 })
-const catalog = `SELECT b.*,count(c.id) AS total,max(c.number) AS latest,coalesce(sum(c.views),0) AS views,
+const catalog = `SELECT b.*,s.banner,coalesce(s.featured,0) AS featured,
+ (SELECT first.id FROM chapters first WHERE first.book=b.id AND first.released<=?1 ORDER BY first.number LIMIT 1) AS firstChapter,count(c.id) AS total,max(c.number) AS latest,coalesce(sum(c.views),0) AS views,
  coalesce(max(c.released),b.created) AS updated,(SELECT round(avg(score),1) FROM ratings WHERE book=b.id) AS rating
- FROM books b LEFT JOIN chapters c ON c.book=b.id AND c.released<=?`
+ FROM books b LEFT JOIN spotlights s ON s.book=b.id LEFT JOIN chapters c ON c.book=b.id AND c.released<=?1`
 app.get('/api/books', async (c) =>
   c.json(
     await all(
@@ -304,7 +305,7 @@ app.get('/media/:id', async (c) => {
   const visible = await one(
     c,
     `SELECT 1 FROM uploads u JOIN books b ON b.id=u.book LEFT JOIN chapters ch ON ch.id=u.chapter
-    WHERE u.id=? AND b.published=1 AND ((u.kind='cover' AND b.cover=u.id AND EXISTS(SELECT 1 FROM chapters WHERE book=b.id AND released<=?))
+    WHERE u.id=? AND b.published=1 AND ((u.kind='cover' AND (b.cover=u.id OR EXISTS(SELECT 1 FROM spotlights WHERE book=b.id AND banner=u.id)) AND EXISTS(SELECT 1 FROM chapters WHERE book=b.id AND released<=?))
     OR (u.kind='page' AND ch.released<=?))`,
     id,
     now(),
@@ -387,7 +388,13 @@ app.post('/api/admin/upload', async (c) => {
 app.post('/api/admin/book', async (c) => {
   const d = await c.req.json(),
     id = d.id || uid()
-  const current = d.id ? await one(c, 'SELECT cover FROM books WHERE id=?', d.id) : null
+  const current = d.id
+    ? await one(
+        c,
+        'SELECT b.cover,s.banner,s.featured FROM books b LEFT JOIN spotlights s ON s.book=b.id WHERE b.id=?',
+        d.id,
+      )
+    : null
   check(!d.id || current, 'ไม่พบเรื่องนี้', 404)
   check(
     Array.isArray(d.genres) && d.genres.length > 0 && d.genres.every((g) => genres.includes(g)),
@@ -403,6 +410,20 @@ app.post('/api/admin/book', async (c) => {
       ),
       'กรุณาอัปโหลดปก',
     )
+  const banner = d.banner === undefined ? current?.banner || null : d.banner || null
+  if (banner) {
+    check(banner !== d.cover)
+    if (current?.banner !== banner)
+      check(
+        await one(
+          c,
+          "SELECT id FROM uploads WHERE id=? AND owner=? AND book IS NULL AND kind='cover'",
+          banner,
+          admin(c).id,
+        ),
+        'อัปโหลดภาพแบนเนอร์อีกครั้ง',
+      )
+  }
   const values = [
     field(d.title, 150),
     field(d.author, 100, false),
@@ -425,6 +446,18 @@ app.post('/api/admin/book', async (c) => {
   if (current && current.cover !== d.cover)
     ops.push(sql(c, 'UPDATE uploads SET book=NULL WHERE id=?', current.cover))
   ops.push(sql(c, 'UPDATE uploads SET book=? WHERE id=?', id, d.cover))
+  if (current?.banner && current.banner !== banner)
+    ops.push(sql(c, 'UPDATE uploads SET book=NULL WHERE id=?', current.banner))
+  if (banner) ops.push(sql(c, 'UPDATE uploads SET book=? WHERE id=?', id, banner))
+  ops.push(
+    sql(
+      c,
+      'INSERT OR REPLACE INTO spotlights(book,banner,featured) VALUES(?,?,?)',
+      id,
+      banner,
+      +!!(d.featured ?? current?.featured),
+    ),
+  )
   await c.env.DB.batch(ops)
   return c.json({ id })
 })

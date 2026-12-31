@@ -47,13 +47,24 @@ test('access controls, draft, scheduling, media, library, social, removal', asyn
   await req('api/admin/upload?kind=page', Buffer.from('not an image file'), 400)
   const cover = (await req('api/admin/upload?kind=cover', coverData)).id
   const page = (await req('api/admin/upload?kind=page', coverData)).id
-  const meta = { title: name, author: '', summary: '', cover, genres: ['แฟนตาซี'], published: false }
+  const banner = (await req('api/admin/upload?kind=cover', coverData)).id
+  const meta = {
+    banner,
+    featured: true,
+    title: name,
+    author: '',
+    summary: '',
+    cover,
+    genres: ['แฟนตาซี'],
+    published: false,
+  }
   const book = (await req('api/admin/book', meta)).id
   const ch = { book, pages: [page], number: 1, title: '', released: Date.now() + 600000 }
   const chapter = (await req('api/admin/chapter', ch)).id
   const session = cookie
   cookie = ''
   await req('media/' + page, null, 404)
+  await req('media/' + banner, null, 404)
   await req('api/read/' + chapter, null, 404)
   cookie = session
   await req('api/admin/book', { ...meta, id: book, published: true })
@@ -62,6 +73,11 @@ test('access controls, draft, scheduling, media, library, social, removal', asyn
   cookie = ''
   await req('media/' + page)
   await req('media/' + cover)
+  await req('media/' + banner)
+  const featured = (await req('api/books')).find((b) => b.id === book)
+  assert.equal(featured.banner, banner)
+  assert.equal(featured.firstChapter, chapter)
+  assert.equal(featured.featured, 1)
   assert.deepEqual((await req('api/read/' + chapter)).pages, [page])
   cookie = session
   await req('api/library/shelf', { book, add: true })
@@ -74,5 +90,6 @@ test('access controls, draft, scheduling, media, library, social, removal', asyn
   assert(!(await req('api/me')).history.some((h) => h.book === book))
   cookie = ''
   await req('media/' + page, null, 404)
+  await req('media/' + banner, null, 404)
   db.close()
 })
