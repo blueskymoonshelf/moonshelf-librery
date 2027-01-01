@@ -1,3 +1,4 @@
+import { sendMail, mailProvider } from './outbound.js'
 import PostalMime from 'postal-mime'
 import { compile } from 'html-to-text'
 import { hex, supportAddress } from './shared.js'
@@ -142,7 +143,7 @@ export function installMailbox(
     const incoming =
       c.env.MAIL_ROUTING_READY === '1' ||
       !!(await one(c, "SELECT 1 FROM mailbox WHERE channel='email' AND status='received' LIMIT 1"))
-    return c.json({ messages: list.slice(0, 20), more: list.length > 20, unread, incoming })
+    return c.json({ messages: list.slice(0, 20), more: list.length > 20, unread, incoming, provider: mailProvider(c.env) })
   })
   app.get('/api/admin/mail/:id/source', async (c) => {
     admin(c)
@@ -229,20 +230,20 @@ export function installMailbox(
     if (status !== 'sending') return c.json({ id, status })
     let receipt
     try {
-      receipt = await c.env.EMAIL.send({
-        from: { email: supportAddress, name: 'MoonShelf Support' },
-        to: peer,
-        subject,
-        text: body,
-      })
+      receipt = await sendMail(c.env, 'support', { to: peer, subject, text: body }, id)
       if (!receipt?.messageId) throw Error('Missing receipt')
     } catch (e) {
       await run(c, "UPDATE mailbox SET status='failed' WHERE id=?", id)
-      const reason = ['E_RECIPIENT_PLAN_RESTRICTED', 'E_RECIPIENT_NOT_ALLOWED'].includes(e.code)
-        ? 'Cloudflare ยังไม่อนุญาตให้ส่งถึงผู้รับรายนี้'
-        : e.code === 'E_SENDER_DOMAIN_NOT_AVAILABLE'
-          ? 'โดเมนผู้ส่งยังไม่พร้อมใช้งาน'
-          : 'ยังยืนยันการส่งอีเมลไม่ได้'
+      const reasons = {
+        E_RESEND_AUTH: 'โปรดตรวจสอบคีย์ Resend ใน Worker',
+        E_RESEND_DOMAIN: 'โปรดตรวจสอบสิทธิ์ส่งและการยืนยันโดเมนใน Resend',
+        E_RESEND_LIMIT: 'ส่งเกินขีดจำกัดของ Resend โปรดลองใหม่ภายหลัง',
+        E_RESEND_INVALID: 'โปรดตรวจสอบอีเมลผู้รับและข้อมูลผู้ส่ง',
+        E_RECIPIENT_PLAN_RESTRICTED: 'Cloudflare ยังไม่อนุญาตให้ส่งถึงผู้รับรายนี้',
+        E_RECIPIENT_NOT_ALLOWED: 'Cloudflare ยังไม่อนุญาตให้ส่งถึงผู้รับรายนี้',
+        E_SENDER_DOMAIN_NOT_AVAILABLE: 'โดเมนผู้ส่งยังไม่พร้อมใช้งาน',
+      }
+      const reason = reasons[e?.code] || 'ยังยืนยันการส่งอีเมลไม่ได้'
       return c.json({ error: reason + ' เก็บข้อความไว้ในฉบับร่างแล้ว' }, 503)
     }
     await run(c, "UPDATE mailbox SET status='sent',provider_id=? WHERE id=?", receipt.messageId, id)

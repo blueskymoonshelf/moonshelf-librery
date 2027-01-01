@@ -70,7 +70,7 @@ function fixture() {
     await Promise.all(pending.splice(0))
     return response
   }
-  return { call, db, inbox }
+  return { call, db, inbox, env }
 }
 const name = 'reader',
   email = 'reader@example.test',
@@ -145,4 +145,25 @@ test('expiry, wrong guesses and changing address invalidate OTPs', async () => {
   await call('recovery/reset', reset)
   assert(db.prepare('SELECT verified FROM user_email').get().verified > 0)
   db.close()
+})
+
+test('Resend delivers both link and reset codes without a Cloudflare sending binding', async (t) => {
+  const { env, call } = fixture()
+  delete env.EMAIL
+  env.RESEND_API_KEY = 'local-test-token'
+  const mail = []
+  t.mock.method(globalThis, 'fetch', async (url, request) => {
+    mail.push(JSON.parse(request.body))
+    return Response.json({ id: 'receipt-' + mail.length })
+  })
+  await call('auth/signup', { name, proof })
+  await call('recovery/request', { email, proof, purpose: 'link' })
+  assert.equal(mail[0].from, 'MoonShelf <noreply@moonshelf.online>')
+  assert.deepEqual(mail[0].to, [email])
+  const code = mail[0].text.match(/\b\d{6}\b/)[0]
+  assert(mail[0].html.includes(code))
+  await call('recovery/link', { email, code })
+  await call('recovery/request', { name, email, purpose: 'reset' })
+  assert.equal(mail.length, 2)
+  assert.match(mail[1].subject, /ตั้งรหัสผ่านใหม่/)
 })

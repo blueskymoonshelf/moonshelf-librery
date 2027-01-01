@@ -1,3 +1,4 @@
+import { sendMail } from './outbound.js'
 import { hex, stretch } from './shared.js'
 
 const minute = 60_000
@@ -5,7 +6,7 @@ const badCode = 'รหัสไม่ถูกต้องหรือหมด
 const encoder = new TextEncoder()
 const same = (a, b) => crypto.subtle.timingSafeEqual(encoder.encode(a), encoder.encode(b))
 const isProof = (v) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)
-const invalidMail = 'ส่งอีเมลไม่สำเร็จ โปรดตรวจสอบว่าอีเมลนี้ได้รับอนุญาตจากผู้ให้บริการส่งเมลแล้ว'
+const invalidMail = 'ยังส่งรหัสไม่ได้ กรุณารอสักครู่แล้วลองใหม่ หากยังไม่ได้รับให้ติดต่อทีมงาน'
 function pin() {
   const n = new Uint32Array(1)
   do {
@@ -24,18 +25,17 @@ async function tag(secret, nonce, value) {
   return hex(await crypto.subtle.sign('HMAC', key, encoder.encode(nonce + ':' + value)))
 }
 
-async function deliver(env, email, code, purpose) {
+async function deliver(env, email, code, purpose, nonce) {
   const action = purpose === 'link' ? 'ยืนยันอีเมล' : 'ตั้งรหัสผ่านใหม่'
   const title = 'MoonShelf • ' + action
   const note = 'รหัสนี้ใช้ได้ครั้งเดียวภายใน 10 นาที อย่าส่งต่อให้ผู้อื่น หากคุณไม่ได้ขอรหัสนี้ ให้ข้ามอีเมลฉบับนี้ได้เลย'
   const message = {
-    from: { email: 'noreply@mail.moonshelf.online', name: 'MoonShelf' },
     to: email,
     subject: title,
     text: title + '\n\nรหัส OTP ของคุณคือ ' + code + '\n\n' + note,
     html: `<div lang="th" style="background:#f7faff;padding:28px;font-family:Arial,sans-serif;color:#112744"><div style="background:white;padding:24px;border-radius:18px;max-width:470px;margin:auto"><b style="font-size:22px">Moon<span style="color:#067ace">Shelf</span></b><h2>${action}</h2><p>กรอกรหัสนี้ในหน้า MoonShelf ที่คุณเปิดไว้</p><div style="font-size:30px;font-weight:700;letter-spacing:6px;color:#066bc7;padding:16px;text-align:center;background:#eef8ff;border-radius:12px">${code}</div><p>${note}</p></div></div>`,
   }
-  const result = await env.EMAIL.send(message)
+  const result = await sendMail(env, 'otp', message, nonce)
   if (!result?.messageId) throw Error('Email unavailable')
 }
 
@@ -80,7 +80,7 @@ export function installRecovery(app, { sql, one, run, check, member, limit, dige
     )
     if (!row) return false
     try {
-      await deliver(c.env, email, code, purpose)
+      await deliver(c.env, email, code, purpose, nonce)
     } catch (e) {
       await run(c, 'DELETE FROM email_codes WHERE nonce=?', nonce)
       console.warn({
@@ -98,7 +98,7 @@ export function installRecovery(app, { sql, one, run, check, member, limit, dige
     const purpose = data?.purpose
     check(purpose === 'reset' || purpose === 'link')
     const email = checkEmail(data.email)
-    check(c.env.OTP_SECRET?.length >= 32 && c.env.EMAIL, 'ระบบอีเมลยังไม่พร้อมใช้งาน', 503)
+    check(c.env.OTP_SECRET?.length >= 32 && (c.env.RESEND_API_KEY?.trim() || c.env.EMAIL), 'ระบบอีเมลยังไม่พร้อมใช้งาน', 503)
     await limit(c, 'mail:' + (await digest(email)), 6, 60 * minute)
     await run(c, 'DELETE FROM email_codes WHERE expires<=?', now())
     if (purpose === 'link') {

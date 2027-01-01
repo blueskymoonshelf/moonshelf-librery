@@ -131,7 +131,7 @@ function Editor({ initial, onClose, onDone, dirty }) {
         <textarea rows={8} required maxLength={10000} placeholder="เขียนข้อความที่นี่…" {...bind('body')} />
       </label>
       {!site && (
-        <small>การส่งขึ้นอยู่กับสิทธิ์โดเมนและผู้รับที่ Cloudflare อนุญาต หากส่งไม่สำเร็จ ระบบจะเก็บไว้ในฉบับร่าง</small>
+        <small>หากผู้ให้บริการไม่ยืนยันการรับอีเมล ระบบจะเก็บข้อความไว้ในฉบับร่าง</small>
       )}
       {error && <p role="alert">{error}</p>}
       <div className="ms-buttons">
@@ -260,6 +260,14 @@ export default function Mailbox({ notify }) {
           เขียนอีเมล
         </button>
       </div>
+      {list && (
+        <p className="ms-note">
+          <PaperPlaneTilt />
+          {list.provider === 'Resend'
+            ? 'ส่งผ่าน Resend · รับผ่าน Cloudflare'
+            : 'ยังไม่ได้ตั้งคีย์ Resend · Cloudflare ส่งได้เฉพาะผู้รับที่ยืนยันแล้ว'}
+        </p>
+      )}
       {list && !list.incoming && (
         <p className="ms-note">
           <Clock />
@@ -351,7 +359,7 @@ export default function Mailbox({ notify }) {
               onClose={leave}
               onDone={(save, site) => {
                 switchTo(save ? 'drafts' : 'sent')
-                notify(save ? 'บันทึกร่างแล้ว' : site ? 'ส่งคำตอบให้สมาชิกแล้ว' : 'Cloudflare รับอีเมลเข้าคิวแล้ว')
+                notify(save ? 'บันทึกร่างแล้ว' : site ? 'ส่งคำตอบให้สมาชิกแล้ว' : 'ผู้ให้บริการรับอีเมลเข้าคิวแล้ว')
               }}
             />
           ) : m ? (

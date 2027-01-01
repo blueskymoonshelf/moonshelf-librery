@@ -185,3 +185,31 @@ test('optional relay is closed by default, authenticates independently and can o
   assert.equal(r.messages[0].subject, 'Private letter')
   assert.equal(outbox.length, 0)
 })
+
+test('Resend handles support mail with safe retries and never falls back after an uncertain result', async (t) => {
+  const { call, env, outbox } = fixture()
+  env.RESEND_API_KEY = 'local-test-token'
+  const attempts = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    attempts.push({ url, ...options })
+    if (attempts.length === 1) throw Error('timeout')
+    if (attempts.length === 2) return Response.json({ message: 'private details' }, { status: 403 })
+    return Response.json({ id: 'resend-receipt' })
+  })
+  const data = { to: 'reader@example.test', id: randomUUID(), subject: 'Hello', body: 'Test' }
+  const send = (status) => call('admin', 'admin/mail/send', data, status)
+  await send(503)
+  assert.doesNotMatch((await send(503)).error, /private details/)
+  assert.equal((await send(200)).status, 'sent')
+  assert.equal(outbox.length, 0)
+  assert.equal(attempts.length, 3)
+  assert.equal(new Set(attempts.map(x => x.headers['Idempotency-Key'])).size, 1)
+  const first = attempts[0]
+  assert.equal(first.url, 'https://api.resend.com/emails')
+  assert.equal(first.headers.Authorization, 'Bearer local-test-token')
+  const msg = JSON.parse(first.body)
+  assert.equal(msg.from, 'MoonShelf Support <moon.support@moonshelf.online>')
+  assert.equal(msg.reply_to, supportAddress)
+  assert.deepEqual(msg.to, [data.to])
+  assert.equal((await call('admin','admin/mail')).provider, 'Resend')
+})

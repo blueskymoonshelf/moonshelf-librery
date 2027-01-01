@@ -281,7 +281,7 @@ export default function Recovery({ purpose, user, set, finish }) {
         </div>
       )}
       {!owner && !sent && (
-        <small className="mailNotice">ขณะนี้รองรับอีเมลผู้รับที่ยืนยันกับ Cloudflare ของเว็บแล้วเท่านั้น</small>
+        <small className="mailNotice">หากไม่ได้รับ OTP โปรดตรวจสอบอีเมลและโฟลเดอร์สแปม รหัสมีอายุ 10 นาที</small>
       )}
       {!link && !sent && (
         <button
