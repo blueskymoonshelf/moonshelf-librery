@@ -4,6 +4,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { bodyLimit } from 'hono/body-limit'
 import { genres, maxImage, maxPages, stretch, hex } from './shared.js'
 import { analytics, bangkokTime, track } from './stats.js'
+import { installRecovery } from './recovery.js'
 
 const app = new Hono()
 const uid = () => crypto.randomUUID()
@@ -83,6 +84,8 @@ app.use('/api/*', async (c, next) => {
   await next()
 })
 
+installRecovery(app, { sql, one, run, check, member, limit, digest, ok, uid, now })
+
 app.post('/api/auth/:mode', async (c) => {
   const mode = c.req.param('mode')
   if (mode === 'logout') {
@@ -140,10 +143,18 @@ app.post('/api/auth/:mode', async (c) => {
   }
   const token = uid() + uid(),
     ttl = 30 * 86400
-  await c.env.DB.batch([
+  const login = await c.env.DB.batch([
     sql(c, 'DELETE FROM sessions WHERE expires<=?', now()),
-    sql(c, 'INSERT INTO sessions VALUES(?,?,?)', await digest(token), id, now() + ttl * 1000),
+    sql(
+      c,
+      'INSERT INTO sessions SELECT ?,id,? FROM users WHERE id=? AND salt=? AND blocked=0',
+      await digest(token),
+      now() + ttl * 1000,
+      id,
+      salt,
+    ),
   ])
+  check(login[1].meta.changes === 1, 'กรุณาเข้าสู่ระบบใหม่', 401)
   setCookie(c, 'ms_session', token, {
     path: '/',
     httpOnly: true,
@@ -157,11 +168,16 @@ app.post('/api/auth/:mode', async (c) => {
 app.get('/api/me', async (c) => {
   const user = c.get('user')
   if (!user) return c.json({ user: null })
-  const [s, h] = await c.env.DB.batch([
+  const [s, h, mail] = await c.env.DB.batch([
     sql(c, 'SELECT book FROM shelf WHERE user=? ORDER BY added DESC', user.id),
     sql(c, 'SELECT * FROM history WHERE user=? ORDER BY stamp DESC LIMIT 500', user.id),
+    sql(c, 'SELECT 1 FROM user_email WHERE user=? AND verified>0', user.id),
   ])
-  return c.json({ user, shelf: s.results.map((x) => x.book), history: h.results })
+  return c.json({
+    user: { ...user, emailVerified: !!mail.results.length },
+    shelf: s.results.map((x) => x.book),
+    history: h.results,
+  })
 })
 const catalog = `SELECT b.*,s.banner,coalesce(s.featured,0) AS featured,
  (SELECT first.id FROM chapters first WHERE first.book=b.id AND first.released<=?1 ORDER BY first.number LIMIT 1) AS firstChapter,count(c.id) AS total,max(c.number) AS latest,coalesce(sum(c.views),0) AS views,

@@ -15,6 +15,7 @@ import {
   UserCircle,
   SlidersHorizontal,
   ChartBar,
+  EnvelopeSimple,
   SignOut,
   Clock,
   ArrowRight,
@@ -36,6 +37,7 @@ import {
 import { api, media, date, local, save, link, go, audienceId } from './client'
 import { genres, credential } from './shared'
 
+import Recovery from './Recovery'
 import './typography.css'
 import './style.css'
 
@@ -158,11 +160,21 @@ function Login({ mode, set, done }) {
           {busy ? 'กำลังดำเนินการ…' : setup ? 'ยืนยัน' : signup ? 'สร้างบัญชี' : 'เข้าสู่ระบบ'}
         </button>
       </form>
-      {!setup && (
-        <button className="plain center" onClick={() => set(signup ? 'login' : 'signup')}>
-          {signup ? 'มีบัญชีแล้ว เข้าสู่ระบบ' : 'ยังไม่มีบัญชี? สมัครสมาชิก'}
-        </button>
-      )}
+      {!setup &&
+        (signup ? (
+          <button className="plain center" onClick={() => set('login')}>
+            มีบัญชีแล้ว เข้าสู่ระบบ
+          </button>
+        ) : (
+          <div className="loginOptions">
+            <button className="plain" onClick={() => set('reset')}>
+              ลืมรหัสผ่าน?
+            </button>
+            <button className="plain" onClick={() => set('signup')}>
+              ยังไม่มีบัญชี? สมัครสมาชิก
+            </button>
+          </div>
+        ))}
     </Modal>
   )
 }
@@ -233,6 +245,15 @@ function Header({ path, user, auth, logout, updates, books }) {
                     เปิดใช้สิทธิ์ผู้ดูแล
                   </button>
                 )}
+                <button
+                  onClick={() => {
+                    open(false)
+                    auth('link')
+                  }}
+                >
+                  <EnvelopeSimple weight="duotone" />
+                  อีเมลกู้คืน
+                </button>
                 <button onClick={logout}>
                   <SignOut />
                   ออกจากระบบ
@@ -933,13 +954,13 @@ function App() {
   const [books, list] = state(null),
     [profile, identify] = state({}),
     [guest, guestSet] = state(() => local('guest', { shelf: [], history: [] })),
-    [mode, auth] = state(''),
+    [mode, auth] = state(() => (page === 'recover' ? (id === 'owner' ? 'owner' : 'reset') : '')),
     [error, fail] = state(''),
     [info, detail] = state(null),
     [toast, message] = state('')
   const loggedVisit = useRef()
   effect(() => {
-    if (page === 'admin') return
+    if (page === 'admin' || page === 'recover') return
     const visit = () => {
       if (document.visibilityState !== 'visible') return
       const visitor = audienceId()
@@ -984,7 +1005,7 @@ function App() {
     const change = () => {
       route(location.hash)
       window.scrollTo(0, 0)
-      auth('')
+      auth(location.hash === '#/recover/owner' ? 'owner' : location.hash === '#/recover' ? 'reset' : '')
       fail('')
     }
     window.addEventListener('hashchange', change)
@@ -1123,17 +1144,33 @@ function App() {
           </div>
         </footer>
       )}
-      {mode && (
-        <Login
-          key={mode}
-          mode={mode}
-          set={auth}
-          done={async () => {
-            auth('')
-            await init()
-            if (mode === 'setup') go('admin')
-          }}
-        />
+      {['reset', 'owner', 'link'].includes(mode) ? (
+        <Modal close={() => auth('')}>
+          <Recovery
+            key={mode}
+            purpose={mode}
+            user={user}
+            set={auth}
+            finish={(linked) => {
+              if (linked) identify((p) => ({ ...p, user: { ...p.user, emailVerified: true } }))
+              else init()
+            }}
+          />
+        </Modal>
+      ) : (
+        mode && (
+          <Login
+            key={mode}
+            mode={mode}
+            set={auth}
+            done={async () => {
+              await init()
+              auth('')
+              if (mode === 'setup') go('admin')
+              if (mode === 'signup') notify('ผูกอีเมลกู้คืนได้ที่เมนูบัญชี')
+            }}
+          />
+        )
       )}
       {toast && (
         <div role="status" className="toast">
