@@ -15,10 +15,12 @@ import {
   Files,
   ChatCircleText,
   ChartBar,
+  EnvelopeSimple,
   Flag,
 } from '@phosphor-icons/react'
 import { unzipSync } from 'fflate'
 import Analytics from './Analytics'
+import Mailbox from './Mailbox'
 import { api, date, media, link, go } from './client'
 import { genres, maxImage, maxPages } from './shared'
 
@@ -326,7 +328,8 @@ function ChapterForm({ chapter, book, number, close, submit, notify }) {
     </form>
   )
 }
-export default function Admin({ refresh, notify, statistics }) {
+export default function Admin({ refresh, notify, statistics, mailbox }) {
+  const standalone = statistics || mailbox
   const [q, search] = useState('')
   const [data, set] = useState(),
     [tab, pick] = useState(0),
@@ -339,13 +342,13 @@ export default function Admin({ refresh, notify, statistics }) {
     set(await api('admin/dashboard'))
   }
   useEffect(() => {
-    if (!statistics) load().catch((e) => fail(e.message))
-  }, [statistics])
+    if (!standalone) load().catch((e) => fail(e.message))
+  }, [standalone])
   useEffect(() => {
     search('')
     window.scrollTo(0, 0)
-  }, [tab, id, mode, statistics])
-  if (!data && !statistics) return <main className="wrap empty">{error || 'กำลังโหลด…'}</main>
+  }, [tab, id, mode, statistics, mailbox])
+  if (!data && !standalone) return <main className="wrap empty">{error || 'กำลังโหลด…'}</main>
   const book = data?.books.find((b) => b.id === id),
     chapters = data?.chapters.filter((c) => c.book === id)
   const close = () => {
@@ -376,7 +379,7 @@ export default function Admin({ refresh, notify, statistics }) {
         <CrownSimple weight="duotone" /> MoonShelf Studio
       </div>
       <h1>จัดการเว็บไซต์</h1>
-      {!statistics && (
+      {!standalone && (
         <div className="stats">
           {[
             [Books, 'มังงะ', data.books.length],
@@ -402,13 +405,21 @@ export default function Admin({ refresh, notify, statistics }) {
             <ChartBar weight="duotone" />
             สถิติ
           </button>
+          <button
+            className={mailbox ? 'active' : ''}
+            aria-pressed={mailbox}
+            onClick={() => go('admin', 'mail')}
+          >
+            <EnvelopeSimple weight="duotone" />
+            กล่องจดหมาย
+          </button>
           {tabs.map((t, i) => (
             <button
               key={t}
-              aria-pressed={!statistics && tab === i}
-              className={!statistics && tab === i ? 'active' : ''}
+              aria-pressed={!standalone && tab === i}
+              className={!standalone && tab === i ? 'active' : ''}
               onClick={() => {
-                if (statistics) go('admin')
+                if (standalone) go('admin')
                 pick(i)
                 select('')
                 close()
@@ -419,7 +430,9 @@ export default function Admin({ refresh, notify, statistics }) {
             </button>
           ))}
         </div>
-        {statistics ? (
+        {mailbox ? (
+          <Mailbox notify={notify} />
+        ) : statistics ? (
           <Analytics />
         ) : (
           <>

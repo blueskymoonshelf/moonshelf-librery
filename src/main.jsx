@@ -41,6 +41,7 @@ import Recovery from './Recovery'
 import './typography.css'
 import './style.css'
 
+const Support = lazy(() => import('./Support'))
 const Admin = lazy(() => import('./Admin'))
 const Reader = lazy(() => import('./Reader'))
 const links = [
@@ -223,11 +224,19 @@ function Header({ path, user, auth, logout, updates, books }) {
             <>
               <div className="scrim" onClick={() => open(false)} />
               <div className="popover">
+                <a href="#/support" onClick={() => open(false)}>
+                  <PaperPlaneTilt weight="duotone" />
+                  ติดต่อทีมงาน
+                </a>
                 {user.admin ? (
                   <>
                     <a href="#/admin" onClick={() => open(false)}>
                       <SlidersHorizontal weight="duotone" />
                       จัดการเว็บ
+                    </a>
+                    <a href="#/admin/mail" onClick={() => open(false)}>
+                      <EnvelopeSimple weight="duotone" />
+                      กล่องจดหมาย
                     </a>
                     <a href="#/admin/stats" onClick={() => open(false)}>
                       <ChartBar weight="duotone" />
@@ -1087,9 +1096,17 @@ function App() {
         </Empty>
       )
     if (!books || profile.user === undefined) return <Spin />
+    if (page === 'support')
+      return user ? (
+        <Support key={user.name} notify={notify} />
+      ) : (
+        <Empty title="เข้าสู่ระบบเพื่อติดต่อทีมงาน">
+          <button onClick={() => auth('login')}>เข้าสู่ระบบ</button>
+        </Empty>
+      )
     if (page === 'admin')
       return user?.admin ? (
-        <Admin refresh={refresh} notify={notify} statistics={id === 'stats'} />
+        <Admin refresh={refresh} notify={notify} statistics={id === 'stats'} mailbox={id === 'mail'} />
       ) : (
         <Empty title="สำหรับผู้ดูแลระบบ">
           <button onClick={() => auth(user ? 'setup' : 'login')}>
@@ -1140,6 +1157,7 @@ function App() {
           <Brand />
           <div className="row">
             <a href="#/history">ประวัติการอ่าน</a>
+            <a href="#/support">ติดต่อทีมงาน</a>
             <a href="#/admin">ผู้ดูแลระบบ</a>
           </div>
         </footer>

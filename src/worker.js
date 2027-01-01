@@ -5,6 +5,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { genres, maxImage, maxPages, stretch, hex } from './shared.js'
 import { analytics, bangkokTime, track } from './stats.js'
 import { installRecovery } from './recovery.js'
+import { installMailbox, receiveMail, acceptRelay } from './mail.js'
 
 const app = new Hono()
 const uid = () => crypto.randomUUID()
@@ -55,6 +56,8 @@ app.use(
   '/api/*',
   bodyLimit({ maxSize: maxImage, onError: (c) => c.json({ error: 'ไฟล์เกิน 8 MB' }, 413) }),
 )
+// This optional, secret-authenticated relay has no cookie/session privileges.
+app.post('/api/mail/incoming', acceptRelay)
 app.use('/api/*', async (c, next) => {
   c.header('Cache-Control', 'no-store')
   if (c.req.method !== 'GET') {
@@ -85,6 +88,7 @@ app.use('/api/*', async (c, next) => {
 })
 
 installRecovery(app, { sql, one, run, check, member, limit, digest, ok, uid, now })
+installMailbox(app, { one, all, run, check, member, admin, limit, field, uid, now, ok })
 
 app.post('/api/auth/:mode', async (c) => {
   const mode = c.req.param('mode')
@@ -595,4 +599,4 @@ app.post('/api/admin/cleanup', async (c) => {
   return c.json({ count: keys.length })
 })
 app.notFound((c) => c.json({ error: 'ไม่พบข้อมูล' }, 404))
-export default app
+export default { fetch: app.fetch, email: receiveMail }

@@ -32,3 +32,5 @@ export async function stretch(secret, salt, iterations) {
 }
 export const credential = (name, password) =>
   stretch(password, 'MoonShelf:v1:' + name.trim().toLowerCase(), 600000)
+
+export const supportAddress = 'moon.support@moonshelf.online'
