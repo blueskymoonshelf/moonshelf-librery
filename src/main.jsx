@@ -14,6 +14,7 @@ import {
   Star,
   UserCircle,
   SlidersHorizontal,
+  ChartBar,
   SignOut,
   Clock,
   ArrowRight,
@@ -32,7 +33,7 @@ import {
   ArrowsDownUp,
   Eye,
 } from '@phosphor-icons/react'
-import { api, media, date, local, save, link, go } from './client'
+import { api, media, date, local, save, link, go, audienceId } from './client'
 import { genres, credential } from './shared'
 
 import './typography.css'
@@ -211,10 +212,16 @@ function Header({ path, user, auth, logout, updates, books }) {
               <div className="scrim" onClick={() => open(false)} />
               <div className="popover">
                 {user.admin ? (
-                  <a href="#/admin">
-                    <SlidersHorizontal weight="duotone" />
-                    จัดการเว็บ
-                  </a>
+                  <>
+                    <a href="#/admin" onClick={() => open(false)}>
+                      <SlidersHorizontal weight="duotone" />
+                      จัดการเว็บ
+                    </a>
+                    <a href="#/admin/stats" onClick={() => open(false)}>
+                      <ChartBar weight="duotone" />
+                      สถิติผู้เข้าชม
+                    </a>
+                  </>
                 ) : (
                   <button
                     onClick={() => {
@@ -930,6 +937,22 @@ function App() {
     [error, fail] = state(''),
     [info, detail] = state(null),
     [toast, message] = state('')
+  const loggedVisit = useRef()
+  effect(() => {
+    if (page === 'admin') return
+    const visit = () => {
+      if (document.visibilityState !== 'visible') return
+      const visitor = audienceId()
+      if (loggedVisit.current === visitor) return
+      loggedVisit.current = visitor
+      api('visit', { visitor }).catch(() => {
+        if (loggedVisit.current === visitor) loggedVisit.current = null
+      })
+    }
+    visit()
+    document.addEventListener('visibilitychange', visit)
+    return () => document.removeEventListener('visibilitychange', visit)
+  }, [hash])
   const timer = useRef(),
     user = profile.user
   const { shelf, history } = user ? profile : guest
@@ -1045,7 +1068,7 @@ function App() {
     if (!books || profile.user === undefined) return <Spin />
     if (page === 'admin')
       return user?.admin ? (
-        <Admin refresh={refresh} notify={notify} />
+        <Admin refresh={refresh} notify={notify} statistics={id === 'stats'} />
       ) : (
         <Empty title="สำหรับผู้ดูแลระบบ">
           <button onClick={() => auth(user ? 'setup' : 'login')}>

@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { bodyLimit } from 'hono/body-limit'
 import { genres, maxImage, maxPages, stretch, hex } from './shared.js'
+import { analytics, bangkokTime, track } from './stats.js'
 
 const app = new Hono()
 const uid = () => crypto.randomUUID()
@@ -230,15 +231,34 @@ app.get('/api/read/:id', async (c) => {
     dimensions: Object.fromEntries(sizes.map((s) => [s.id, s.width + '/' + s.height])),
   })
 })
+async function dailyVisitor(c, stamp) {
+  const visitor = (await c.req.json())?.visitor
+  if (
+    typeof visitor !== 'string' ||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(visitor)
+  )
+    return null
+  return digest('stats:' + bangkokTime(stamp).day + ':' + visitor)
+}
+app.post('/api/visit', async (c) => {
+  await limit(c, 'visit:' + (await digest(c.req.header('CF-Connecting-IP') || 'dev')), 120)
+  const stamp = now(),
+    visitor = await dailyVisitor(c, stamp)
+  check(visitor)
+  await track(c.env.DB, stamp, visitor)
+  return ok(c)
+})
 app.post('/api/view/:id', async (c) => {
   await limit(c, 'view:' + (await digest(c.req.header('CF-Connecting-IP') || 'dev')), 60)
-  await run(
-    c,
-    'UPDATE chapters SET views=views+1 WHERE id=? AND released<=? AND book IN (SELECT id FROM books WHERE published=1)',
-    c.req.param('id'),
-    now(),
-  )
+  const stamp = now()
+  // Older clients only send {}. Keep their opens without fabricating a unique reader.
+  await track(c.env.DB, stamp, await dailyVisitor(c, stamp), c.req.param('id'))
   return ok(c)
+})
+app.get('/api/admin/analytics', async (c) => {
+  const days = Number(c.req.query('days') ?? 1)
+  check([1, 7, 30].includes(days))
+  return c.json(await analytics(c.env.DB, now(), days))
 })
 app.post('/api/library/:action', async (c) => {
   const u = member(c),

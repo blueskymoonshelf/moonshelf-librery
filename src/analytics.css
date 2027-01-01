@@ -1,0 +1,485 @@
+.insights {
+  font-variant-numeric: tabular-nums;
+}
+.insightsTop,
+.insightsTop > div,
+.insightsTop h2,
+.rangeBar,
+.rangeBar > div,
+.analyticPanel h3,
+.chartKey,
+.chartKey span,
+.readTitle,
+.insightsNote,
+.audienceNumbers span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.insightsTop,
+.rangeBar,
+.readTitle {
+  justify-content: space-between;
+}
+.insightsTop h2,
+.insightsTop small {
+  white-space: nowrap;
+}
+.insightsTop h2 small {
+  font-weight: 500;
+  font-size: 0.92rem;
+}
+.insightsTop .icon {
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  height: 40px;
+  width: 40px;
+  color: var(--blue);
+  background: white;
+}
+.insightsTop .icon:hover {
+  background: var(--tint);
+}
+.audienceNumbers,
+.chartPanels {
+  display: grid;
+  gap: 16px;
+}
+.audienceNumbers {
+  margin: 14px 0 26px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.audienceNumbers > div,
+.analyticPanel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 6px 20px #12427606;
+  min-width: 0;
+  padding: 22px;
+}
+.audienceNumbers > div {
+  padding: 18px 24px;
+  position: relative;
+  overflow: hidden;
+}
+.audienceNumbers > div:first-child {
+  background: linear-gradient(114deg, #0764bc, #0d89e4);
+  color: white;
+  border-color: #0374cf;
+  box-shadow: 0 5px 14px #0574d21c;
+}
+.audienceNumbers > div:first-child small {
+  color: white;
+}
+.audienceNumbers span {
+  font-weight: 570;
+  font-size: 16px;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.audienceNumbers svg {
+  width: 23px;
+  height: 23px;
+  color: var(--blue);
+}
+.audienceNumbers > div:first-child svg {
+  color: white;
+}
+.audienceNumbers > div:nth-child(2) svg,
+.rankPanel h3 svg {
+  color: var(--red);
+}
+.audienceNumbers strong {
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.35;
+  letter-spacing: -0.04em;
+  font-weight: 680;
+  overflow-wrap: anywhere;
+}
+.audienceNumbers small {
+  margin-left: 4px;
+}
+.rangeBar {
+  margin: 0 0 16px;
+}
+.rangeBar > div {
+  background: #e9f1fb;
+  border-radius: 13px;
+  gap: 4px;
+  padding: 4px;
+}
+.rangeBar button {
+  font-size: 0.9rem;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--soft);
+  min-height: 36px;
+  padding: 5px 18px;
+  border-radius: 10px;
+}
+.rangeBar button:hover {
+  color: var(--blue);
+}
+.rangeBar button[aria-pressed='true'] {
+  color: var(--blue);
+  background: white;
+  font-weight: 680;
+  box-shadow: 0 1px 5px #0f467b19;
+  border-color: #dfe9f5;
+}
+.chartPanels {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+}
+.analyticPanel h3 {
+  font-size: 18px;
+}
+.analyticPanel h3 svg {
+  width: 24px;
+  height: 24px;
+  color: var(--blue);
+}
+.analyticPanel.rankPanel h3 svg {
+  color: var(--red);
+}
+.chartKey {
+  margin: 20px 0 0;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--soft);
+  flex-wrap: wrap;
+}
+.chartKey i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.chartKey span {
+  gap: 6px;
+}
+.chartKey b {
+  font-weight: 680;
+  color: var(--text);
+}
+.chartKey strong {
+  font-weight: 550;
+  margin-left: auto;
+  color: var(--blue);
+}
+.audiencePlot {
+  height: 188px;
+  position: relative;
+  margin: 28px 15px 38px 36px;
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  outline-offset: 6px;
+}
+.audiencePlot:focus-visible {
+  outline: 2px solid var(--blue);
+}
+.audiencePlot svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.audienceGrid {
+  position: absolute;
+  width: 100%;
+  height: 1px;
+  border-top: 1px dashed #d8e4f3;
+}
+.audienceGrid span,
+.audienceTick {
+  position: absolute;
+  font-size: 11px;
+  font-weight: 520;
+  color: var(--soft);
+}
+.audienceGrid span {
+  right: calc(100% + 9px);
+  transform: translateY(-53%);
+}
+.audienceTick {
+  top: calc(100% + 8px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.guide {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  border-left: 1px dashed #76a2c9;
+}
+.graphDot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 5px #1076e019;
+}
+.graphDot.readers {
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 1px #fff;
+}
+.plotEmpty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  width: max-content;
+  max-width: 100%;
+  background: white;
+  padding: 4px 9px;
+  border-radius: 12px;
+}
+.chartHint {
+  font-size: 13px;
+}
+.rankPanel {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.rankPanel ol {
+  padding: 0;
+  list-style: none;
+  margin: 12px 0 0;
+}
+.rankPanel li {
+  display: grid;
+  grid-template-columns: 22px 34px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 58px;
+}
+.rankPanel li > span {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--soft);
+}
+.rankPanel li:first-child > span {
+  color: var(--red);
+}
+.rankPanel li img {
+  width: 34px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--tint);
+}
+.readTitle {
+  font-size: 14px;
+}
+.readTitle b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.readTitle span {
+  color: var(--soft);
+  white-space: nowrap;
+  font-size: 13px;
+}
+.barTrack {
+  background: #e9f2fd;
+  height: 7px;
+  margin-top: 8px;
+  border-radius: 7px;
+}
+.barTrack > div {
+  background: #188fe7;
+  height: 100%;
+  border-radius: 7px;
+  min-width: 2px;
+}
+.rankPanel li:first-child .barTrack > div {
+  background: var(--red);
+}
+.rankPanel .plain {
+  margin: 8px auto 0;
+  color: var(--blue);
+  font-size: 14px;
+}
+.rankPanel .plain[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.emptyRank {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 4px;
+  min-height: 165px;
+}
+.emptyRank svg {
+  background: var(--tint);
+  color: var(--blue);
+  width: 60px;
+  height: 60px;
+  padding: 13px;
+  border-radius: 50%;
+  margin-bottom: 10px;
+}
+.insightsNote {
+  margin-top: 18px;
+  align-items: flex-start;
+}
+.insightsNote svg {
+  color: var(--blue);
+}
+.loadingGraph {
+  min-height: 340px;
+  display: grid;
+  place-items: center;
+  color: var(--soft);
+}
+@media (max-width: 940px) {
+  .chartPanels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rankPanel li {
+    grid-template-columns: 24px 36px minmax(0, 1fr);
+  }
+  .rankPanel ol {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 660px) {
+  .insightsTop h2 {
+    font-size: 18px;
+    gap: 6px;
+  }
+  .insightsTop h2 small,
+  .insightsTop small {
+    font-size: 12px;
+  }
+  .insightsTop > div {
+    gap: 6px;
+  }
+  .audienceNumbers {
+    gap: 8px;
+    margin: 10px 0 18px;
+  }
+  .audienceNumbers > div {
+    padding: 13px 10px;
+    border-radius: 13px;
+  }
+  .audienceNumbers span {
+    gap: 5px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .audienceNumbers svg {
+    width: 17px;
+    height: 17px;
+  }
+  .audienceNumbers strong {
+    font-size: clamp(18px, 5vw, 25px);
+  }
+  .audienceNumbers small {
+    font-size: 11px;
+    margin: 0;
+  }
+  .analyticPanel {
+    padding: 16px;
+  }
+  .analyticPanel h3 {
+    font-size: 16px;
+  }
+  .rangeBar {
+    gap: 0;
+    font-size: 14px;
+  }
+  .rangeBar > div {
+    gap: 0;
+  }
+  .rangeBar button {
+    font-size: 13px;
+    padding-inline: 11px;
+  }
+  .chartKey {
+    gap: 8px 12px;
+    margin: 14px 0 0;
+    font-size: 13px;
+  }
+  .chartKey span {
+    gap: 4px;
+  }
+  .chartKey strong {
+    font-size: 12px;
+  }
+  .audiencePlot {
+    height: 158px;
+    margin: 24px 14px 33px 30px;
+  }
+  .audienceGrid span,
+  .audienceTick {
+    font-size: 10px;
+  }
+  .insightsNote small,
+  .chartHint {
+    font-size: 12px;
+  }
+  .insightsNote svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+@media (max-width: 390px) {
+  .rangeBar > strong {
+    display: none;
+  }
+  .rangeBar > div {
+    width: 100%;
+  }
+  .rangeBar button {
+    flex: 1;
+  }
+  .audienceNumbers > div {
+    padding-inline: 7px;
+  }
+  .audienceNumbers span {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .audienceNumbers svg {
+    width: 15px;
+    height: 15px;
+  }
+  .audienceNumbers small {
+    font-size: 10px;
+  }
+  .rankPanel li {
+    gap: 7px;
+    grid-template-columns: 18px 31px minmax(0, 1fr);
+  }
+  .rankPanel li img {
+    width: 31px;
+    height: 42px;
+  }
+}
+
+.admin h1:has(+ fieldset .insights) {
+  margin-bottom: 4px;
+}
+@media (max-width: 365px) {
+  .admin fieldset > .chips {
+    gap: 13px;
+  }
+  .admin fieldset > .chips button {
+    font-size: 13px;
+  }
+}

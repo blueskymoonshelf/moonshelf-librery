@@ -14,10 +14,12 @@ import {
   MagnifyingGlass,
   Files,
   ChatCircleText,
+  ChartBar,
   Flag,
 } from '@phosphor-icons/react'
 import { unzipSync } from 'fflate'
-import { api, date, media, link } from './client'
+import Analytics from './Analytics'
+import { api, date, media, link, go } from './client'
 import { genres, maxImage, maxPages } from './shared'
 
 const tabs = ['มังงะ', 'สมาชิก', 'ความคิดเห็น', 'รายงานปัญหา']
@@ -324,7 +326,7 @@ function ChapterForm({ chapter, book, number, close, submit, notify }) {
     </form>
   )
 }
-export default function Admin({ refresh, notify }) {
+export default function Admin({ refresh, notify, statistics }) {
   const [q, search] = useState('')
   const [data, set] = useState(),
     [tab, pick] = useState(0),
@@ -337,15 +339,15 @@ export default function Admin({ refresh, notify }) {
     set(await api('admin/dashboard'))
   }
   useEffect(() => {
-    load().catch((e) => fail(e.message))
-  }, [])
+    if (!statistics) load().catch((e) => fail(e.message))
+  }, [statistics])
   useEffect(() => {
     search('')
     window.scrollTo(0, 0)
-  }, [tab, id, mode])
-  if (!data) return <main className="wrap empty">{error || 'กำลังโหลด…'}</main>
-  const book = data.books.find((b) => b.id === id),
-    chapters = data.chapters.filter((c) => c.book === id)
+  }, [tab, id, mode, statistics])
+  if (!data && !statistics) return <main className="wrap empty">{error || 'กำลังโหลด…'}</main>
+  const book = data?.books.find((b) => b.id === id),
+    chapters = data?.chapters.filter((c) => c.book === id)
   const close = () => {
     edit('')
     choose(null)
@@ -374,27 +376,39 @@ export default function Admin({ refresh, notify }) {
         <CrownSimple weight="duotone" /> MoonShelf Studio
       </div>
       <h1>จัดการเว็บไซต์</h1>
-      <div className="stats">
-        {[
-          [Books, 'มังงะ', data.books.length],
-          [Files, 'ตอน', data.chapters.length],
-          [Users, 'สมาชิก', data.userCount],
-          [Eye, 'ยอดอ่าน', data.chapters.reduce((n, ch) => n + ch.views, 0)],
-        ].map(([Icon, label, value]) => (
-          <div key={label}>
-            <Icon weight="duotone" />
-            <small>{label}</small>
-            <strong>{value.toLocaleString('th-TH')}</strong>
-          </div>
-        ))}
-      </div>
+      {!statistics && (
+        <div className="stats">
+          {[
+            [Books, 'มังงะ', data.books.length],
+            [Files, 'ตอน', data.chapters.length],
+            [Users, 'สมาชิก', data.userCount],
+            [Eye, 'ยอดเปิดตอนสะสม', data.chapters.reduce((n, ch) => n + ch.views, 0)],
+          ].map(([Icon, label, value]) => (
+            <div key={label}>
+              <Icon weight="duotone" />
+              <small>{label}</small>
+              <strong>{value.toLocaleString('th-TH')}</strong>
+            </div>
+          ))}
+        </div>
+      )}
       <fieldset disabled={saving}>
         <div className="chips">
+          <button
+            className={statistics ? 'active' : ''}
+            aria-pressed={statistics}
+            onClick={() => go('admin', 'stats')}
+          >
+            <ChartBar weight="duotone" />
+            สถิติ
+          </button>
           {tabs.map((t, i) => (
             <button
               key={t}
-              className={tab === i ? 'active' : ''}
+              aria-pressed={!statistics && tab === i}
+              className={!statistics && tab === i ? 'active' : ''}
               onClick={() => {
+                if (statistics) go('admin')
                 pick(i)
                 select('')
                 close()
@@ -405,170 +419,180 @@ export default function Admin({ refresh, notify }) {
             </button>
           ))}
         </div>
-        {!mode && (
-          <div className="search">
-            <MagnifyingGlass />
-            <input
-              type="search"
-              aria-label="ค้นหาในหลังบ้าน"
-              placeholder={book ? 'ค้นหาตอน' : 'ค้นหา' + tabs[tab]}
-              value={q}
-              onChange={(e) => search(e.target.value)}
-            />
-          </div>
-        )}
-        {tab === 0 && (
+        {statistics ? (
+          <Analytics />
+        ) : (
           <>
-            {mode === 'book' ? (
-              <BookForm {...{ book, submit, close }} />
-            ) : mode === 'chapter' ? (
-              <ChapterForm
-                {...{ book, submit, close, chapter, notify }}
-                number={Math.floor(chapters.at(-1)?.number || 0) + 1}
-              />
-            ) : book ? (
+            {!mode && (
+              <div className="search">
+                <MagnifyingGlass />
+                <input
+                  type="search"
+                  aria-label="ค้นหาในหลังบ้าน"
+                  placeholder={book ? 'ค้นหาตอน' : 'ค้นหา' + tabs[tab]}
+                  value={q}
+                  onChange={(e) => search(e.target.value)}
+                />
+              </div>
+            )}
+            {tab === 0 && (
               <>
-                <div className="sectionHeading">
-                  <button className="plain" onClick={() => select('')}>
-                    <ArrowLeft />
-                    รายการมังงะ
-                  </button>
-                  <button onClick={() => edit('book')}>
-                    <PencilSimple />
-                    แก้ไขเรื่อง
-                  </button>
-                </div>
-                <h2>{book.title}</h2>
-                <p>
-                  {book.published
-                    ? 'เปิดเผยแพร่ · เรื่องนี้จะแสดงเมื่อมีตอนที่ถึงเวลาเผยแพร่'
-                    : 'ฉบับร่าง · แก้ไขเรื่องเพื่อเปิดเผยแพร่'}
-                </p>
-                <button className="primary" onClick={() => edit('chapter')}>
-                  <Plus />
-                  เพิ่มตอน
-                </button>
-                {chapters
-                  .filter((ch) =>
-                    (ch.number + ' ' + ch.title).toLowerCase().includes(q.trim().toLowerCase()),
-                  )
-                  .map((ch) => (
-                    <div className="line" key={ch.id}>
-                      <span>
-                        ตอนที่ {ch.number} {ch.title} · {ch.count} หน้า ·{' '}
-                        {ch.released > Date.now() ? 'ตั้งเวลา ' : ''}
-                        {new Date(ch.released).toLocaleString('th-TH')}
-                      </span>
-                      <button
-                        aria-label="แก้ไขตอน"
-                        className="icon"
-                        onClick={() => {
-                          choose(ch)
-                          edit('chapter')
-                        }}
-                      >
+                {mode === 'book' ? (
+                  <BookForm {...{ book, submit, close }} />
+                ) : mode === 'chapter' ? (
+                  <ChapterForm
+                    {...{ book, submit, close, chapter, notify }}
+                    number={Math.floor(chapters.at(-1)?.number || 0) + 1}
+                  />
+                ) : book ? (
+                  <>
+                    <div className="sectionHeading">
+                      <button className="plain" onClick={() => select('')}>
+                        <ArrowLeft />
+                        รายการมังงะ
+                      </button>
+                      <button onClick={() => edit('book')}>
                         <PencilSimple />
-                      </button>
-                      <button
-                        aria-label="ลบตอน"
-                        className="icon"
-                        onClick={() => remove('chapters', ch.id)}
-                      >
-                        <Trash />
+                        แก้ไขเรื่อง
                       </button>
                     </div>
-                  ))}
-              </>
-            ) : (
-              <>
-                <div className="sectionHeading">
-                  <h2>รายการมังงะ</h2>
-                  <button className="primary" onClick={() => edit('book')}>
-                    <Plus />
-                    เพิ่มมังงะ
-                  </button>
-                </div>
-                {!data.books.length && (
-                  <div className="empty">
-                    <Books />
-                    <h3>เริ่มต้นคลังของคุณ</h3>
-                    <p>เพิ่มมังงะ แล้วอัปโหลดตอนแรกเพื่อเปิดให้อ่าน</p>
-                  </div>
+                    <h2>{book.title}</h2>
+                    <p>
+                      {book.published
+                        ? 'เปิดเผยแพร่ · เรื่องนี้จะแสดงเมื่อมีตอนที่ถึงเวลาเผยแพร่'
+                        : 'ฉบับร่าง · แก้ไขเรื่องเพื่อเปิดเผยแพร่'}
+                    </p>
+                    <button className="primary" onClick={() => edit('chapter')}>
+                      <Plus />
+                      เพิ่มตอน
+                    </button>
+                    {chapters
+                      .filter((ch) =>
+                        (ch.number + ' ' + ch.title).toLowerCase().includes(q.trim().toLowerCase()),
+                      )
+                      .map((ch) => (
+                        <div className="line" key={ch.id}>
+                          <span>
+                            ตอนที่ {ch.number} {ch.title} · {ch.count} หน้า ·{' '}
+                            {ch.released > Date.now() ? 'ตั้งเวลา ' : ''}
+                            {new Date(ch.released).toLocaleString('th-TH')}
+                          </span>
+                          <button
+                            aria-label="แก้ไขตอน"
+                            className="icon"
+                            onClick={() => {
+                              choose(ch)
+                              edit('chapter')
+                            }}
+                          >
+                            <PencilSimple />
+                          </button>
+                          <button
+                            aria-label="ลบตอน"
+                            className="icon"
+                            onClick={() => remove('chapters', ch.id)}
+                          >
+                            <Trash />
+                          </button>
+                        </div>
+                      ))}
+                  </>
+                ) : (
+                  <>
+                    <div className="sectionHeading">
+                      <h2>รายการมังงะ</h2>
+                      <button className="primary" onClick={() => edit('book')}>
+                        <Plus />
+                        เพิ่มมังงะ
+                      </button>
+                    </div>
+                    {!data.books.length && (
+                      <div className="empty">
+                        <Books />
+                        <h3>เริ่มต้นคลังของคุณ</h3>
+                        <p>เพิ่มมังงะ แล้วอัปโหลดตอนแรกเพื่อเปิดให้อ่าน</p>
+                      </div>
+                    )}
+                    {data.books
+                      .filter((b) =>
+                        [b.author, b.title, b.genres]
+                          .join(' ')
+                          .toLowerCase()
+                          .includes(q.trim().toLowerCase()),
+                      )
+                      .map((b) => (
+                        <div className="line" key={b.id}>
+                          <img src={media(b.cover)} width="48" alt="" />
+                          <button className="plain" onClick={() => select(b.id)}>
+                            {!!b.featured && <CrownSimple weight="duotone" />}
+                            {b.title} · {!b.published ? 'ฉบับร่าง' : b.total + ' ตอนพร้อมอ่าน'}
+                          </button>
+                          <button onClick={() => select(b.id)}>จัดการ</button>
+                          <button
+                            className="icon"
+                            aria-label="ลบเรื่อง"
+                            onClick={() => remove('books', b.id)}
+                          >
+                            <Trash />
+                          </button>
+                        </div>
+                      ))}
+                    <button
+                      className="plain"
+                      onClick={() => {
+                        if (confirm('ลบไฟล์กำพร้าที่มีอายุเกิน 24 ชั่วโมงออกจาก R2 สูงสุด 500 รายการ?'))
+                          submit(() => api('admin/cleanup', {}))
+                      }}
+                    >
+                      <Trash />
+                      ล้างไฟล์ที่ไม่ได้ใช้
+                    </button>
+                  </>
                 )}
-                {data.books
-                  .filter((b) =>
-                    [b.author, b.title, b.genres]
-                      .join(' ')
-                      .toLowerCase()
-                      .includes(q.trim().toLowerCase()),
-                  )
-                  .map((b) => (
-                    <div className="line" key={b.id}>
-                      <img src={media(b.cover)} width="48" alt="" />
-                      <button className="plain" onClick={() => select(b.id)}>
-                        {!!b.featured && <CrownSimple weight="duotone" />}
-                        {b.title} · {!b.published ? 'ฉบับร่าง' : b.total + ' ตอนพร้อมอ่าน'}
-                      </button>
-                      <button onClick={() => select(b.id)}>จัดการ</button>
-                      <button className="icon" aria-label="ลบเรื่อง" onClick={() => remove('books', b.id)}>
-                        <Trash />
-                      </button>
-                    </div>
-                  ))}
-                <button
-                  className="plain"
-                  onClick={() => {
-                    if (confirm('ลบไฟล์กำพร้าที่มีอายุเกิน 24 ชั่วโมงออกจาก R2 สูงสุด 500 รายการ?'))
-                      submit(() => api('admin/cleanup', {}))
-                  }}
-                >
-                  <Trash />
-                  ล้างไฟล์ที่ไม่ได้ใช้
-                </button>
               </>
             )}
+            {tab === 1 &&
+              data.users
+                .filter((u) => u.name.includes(q.toLowerCase().trim()))
+                .map((u) => (
+                  <div className="line" key={u.id}>
+                    <b>{u.name}</b>
+                    <small>{date(u.joined)}</small>
+                    {u.admin ? (
+                      'ผู้ดูแล'
+                    ) : (
+                      <button
+                        onClick={() =>
+                          submit(() => api('admin/users/' + u.id, { blocked: !u.blocked }, 'PUT'))
+                        }
+                      >
+                        {u.blocked ? 'ปลดระงับ' : 'ระงับบัญชี'}
+                      </button>
+                    )}
+                  </div>
+                ))}
+            {tab > 1 &&
+              (data[tab === 2 ? 'comments' : 'reports'].length ? (
+                data[tab === 2 ? 'comments' : 'reports']
+                  .filter((item) =>
+                    (item.name + ' ' + item.body).toLowerCase().includes(q.toLowerCase().trim()),
+                  )
+                  .map((item) => (
+                    <div key={item.id} className="line">
+                      <div>
+                        <b>{item.name}</b> · {data.books.find((b) => b.id === item.book)?.title}
+                        <p>{item.body}</p>
+                      </div>
+                      <button onClick={() => remove(tab === 2 ? 'comments' : 'reports', item.id)}>
+                        {tab === 2 ? 'ลบ' : 'ปิดรายงาน'}
+                      </button>
+                    </div>
+                  ))
+              ) : (
+                <p>ยังไม่มีรายการ</p>
+              ))}
           </>
         )}
-        {tab === 1 &&
-          data.users
-            .filter((u) => u.name.includes(q.toLowerCase().trim()))
-            .map((u) => (
-              <div className="line" key={u.id}>
-                <b>{u.name}</b>
-                <small>{date(u.joined)}</small>
-                {u.admin ? (
-                  'ผู้ดูแล'
-                ) : (
-                  <button
-                    onClick={() =>
-                      submit(() => api('admin/users/' + u.id, { blocked: !u.blocked }, 'PUT'))
-                    }
-                  >
-                    {u.blocked ? 'ปลดระงับ' : 'ระงับบัญชี'}
-                  </button>
-                )}
-              </div>
-            ))}
-        {tab > 1 &&
-          (data[tab === 2 ? 'comments' : 'reports'].length ? (
-            data[tab === 2 ? 'comments' : 'reports']
-              .filter((item) =>
-                (item.name + ' ' + item.body).toLowerCase().includes(q.toLowerCase().trim()),
-              )
-              .map((item) => (
-                <div key={item.id} className="line">
-                  <div>
-                    <b>{item.name}</b> · {data.books.find((b) => b.id === item.book)?.title}
-                    <p>{item.body}</p>
-                  </div>
-                  <button onClick={() => remove(tab === 2 ? 'comments' : 'reports', item.id)}>
-                    {tab === 2 ? 'ลบ' : 'ปิดรายงาน'}
-                  </button>
-                </div>
-              ))
-          ) : (
-            <p>ยังไม่มีรายการ</p>
-          ))}
       </fieldset>
     </main>
   )

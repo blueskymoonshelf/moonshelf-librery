@@ -27,3 +27,17 @@ export const link = (...args) => '#/' + args.join('/')
 export const go = (...args) => {
   location.hash = link(...args)
 }
+
+// One anonymous ID per Thai calendar day, shared across tabs and sign-in changes.
+// If storage is blocked, only keep the current page's ID in memory.
+let memory
+export function audienceId() {
+  const day = Math.floor((Date.now() + 7 * 3600000) / 86400000)
+  const stored = local('audience', null)
+  if (stored?.day === day && typeof stored.id === 'string') return stored.id
+  if (memory?.day !== day) {
+    memory = { day, id: crypto.randomUUID() }
+    save('audience', memory)
+  }
+  return memory.id
+}

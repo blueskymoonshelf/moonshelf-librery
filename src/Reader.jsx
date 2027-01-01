@@ -10,7 +10,7 @@ import {
   Sun,
   Moon,
 } from '@phosphor-icons/react'
-import { api, local, save, media, link, go } from './client'
+import { api, local, save, media, link, go, audienceId } from './client'
 
 export default function Reader({ b, chapter, info, initial, record, notify }) {
   const [pages, setPages] = useState([]),
@@ -52,7 +52,7 @@ export default function Reader({ b, chapter, info, initial, record, notify }) {
         if (data.book !== b.id || idx < 0) return fail('ไม่พบตอนนี้')
         dimensions.current = data.dimensions || {}
         setPages(data.pages)
-        api('view/' + chapter, {}).catch(() => {})
+        api('view/' + chapter, { visitor: audienceId() }).catch(() => {})
       })
       .catch((e) => fail(e.message))
     return () => {

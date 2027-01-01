@@ -35,8 +35,11 @@ test('access controls, draft, scheduling, media, library, social, removal', asyn
     'base64',
   )
   await req('api/admin/dashboard', null, 401)
+  await req('api/admin/analytics', null, 401)
+  await req('api/visit', { visitor: 'invalid' }, 400)
   await req('api/auth/signup', info)
   await req('api/admin/dashboard', null, 403)
+  await req('api/admin/analytics', null, 403)
   await req('api/auth/setup', { code: 'wrong' }, 403)
   const setup = db.prepare('SELECT code FROM setup').get()
   if (setup) await req('api/auth/setup', setup)
@@ -61,11 +64,17 @@ test('access controls, draft, scheduling, media, library, social, removal', asyn
   const book = (await req('api/admin/book', meta)).id
   const ch = { book, pages: [page], number: 1, title: '', released: Date.now() + 600000 }
   const chapter = (await req('api/admin/chapter', ch)).id
+  await req('api/admin/analytics?days=5', null, 400)
+  const before = await req('api/admin/analytics')
+  const visitor = randomUUID()
   const session = cookie
   cookie = ''
   await req('media/' + page, null, 404)
   await req('media/' + banner, null, 404)
   await req('api/read/' + chapter, null, 404)
+  await req('api/view/' + chapter, { visitor: randomUUID() })
+  await req('api/visit', { visitor })
+  await req('api/visit', { visitor })
   cookie = session
   await req('api/admin/book', { ...meta, id: book, published: true })
   assert(!(await req('api/books')).some((b) => b.id === book))
@@ -79,7 +88,16 @@ test('access controls, draft, scheduling, media, library, social, removal', asyn
   assert.equal(featured.firstChapter, chapter)
   assert.equal(featured.featured, 1)
   assert.deepEqual((await req('api/read/' + chapter)).pages, [page])
+  await req('api/view/' + chapter, { visitor })
   cookie = session
+  await req('api/view/' + chapter, { visitor })
+  const stats = await req('api/admin/analytics?days=7')
+  assert.equal(stats.today.visitors, before.today.visitors + 1)
+  assert.equal(stats.today.readers, before.today.readers + 1)
+  assert.equal(stats.today.opens, before.today.opens + 2)
+  assert.equal(stats.points.length, 7)
+  assert(!JSON.stringify(stats).includes(visitor))
+  assert.equal(db.prepare('SELECT sum(opens) AS n FROM title_opens WHERE book=?').get(book).n, 2)
   await req('api/library/shelf', { book, add: true })
   await req('api/library/history', { book, chapter, page: 0 })
   await req('api/library/rate', { book, score: 5 })
