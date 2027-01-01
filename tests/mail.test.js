@@ -206,10 +206,25 @@ test('Resend handles support mail with safe retries and never falls back after a
   assert.equal(new Set(attempts.map(x => x.headers['Idempotency-Key'])).size, 1)
   const first = attempts[0]
   assert.equal(first.url, 'https://api.resend.com/emails')
+  assert.equal(first.redirect, 'manual')
   assert.equal(first.headers.Authorization, 'Bearer local-test-token')
   const msg = JSON.parse(first.body)
   assert.equal(msg.from, 'MoonShelf Support <moon.support@moonshelf.online>')
   assert.equal(msg.reply_to, supportAddress)
   assert.deepEqual(msg.to, [data.to])
   assert.equal((await call('admin','admin/mail')).provider, 'Resend')
+})
+
+test('Resend redirects are rejected without sending credentials to a new location', async (t) => {
+  const { call, env, outbox } = fixture()
+  env.RESEND_API_KEY = 'local-test'
+  const send = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (options.redirect !== 'manual') throw new Error('Unexpected redirect mode')
+    return Response.redirect('https://example.test/other', 307)
+  })
+  const data = { to: 'reader@example.test', id: randomUUID(), subject: 'Test', body: 'Test' }
+  await call('admin', 'admin/mail/send', data, 503)
+  assert.equal(send.mock.callCount(), 1)
+  assert.equal(outbox.length, 0)
+  assert.equal((await call('admin', 'admin/mail?folder=drafts')).messages[0].status, 'failed')
 })

@@ -32,9 +32,10 @@ export async function sendMail(env, kind, message, requestId) {
   const fingerprint = kind === 'otp' ? requestId :
     hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(requestId + ':' + payload)))
   // Never try a second provider after a timeout. Resend may already have accepted the request.
+  // Workers supports manual redirects. Reject 3xx below without forwarding the API key.
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(12000),
     headers: {
       Authorization: 'Bearer ' + env.RESEND_API_KEY.trim(),

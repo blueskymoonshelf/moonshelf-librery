@@ -8,7 +8,7 @@ export default {
     if (!/^[0-9a-f]{64}$/.test(env.MAIL_RELAY_SECRET)) throw Error('Missing relay secret')
     const response = await fetch('https://moonshelf.shiaeitsuka.workers.dev/api/mail/incoming', {
       method: 'POST',
-      redirect: 'error',
+      redirect: 'manual',
       headers: { 'Content-Type': 'message/rfc822', Authorization: 'Bearer ' + env.MAIL_RELAY_SECRET },
       body: message.raw,
     })
